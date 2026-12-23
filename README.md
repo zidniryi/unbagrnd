@@ -5,6 +5,10 @@
 <h1 align="center">unbagrnd</h1>
 
 <p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <a href="../../releases"><img src="https://img.shields.io/github/v/release/zidniryi/unbagrnd?label=latest&style=flat-square&color=blue" alt="Latest release" /></a>
   <a href="../../releases"><img src="https://img.shields.io/github/downloads/zidniryi/unbagrnd/total.svg?label=downloads&style=flat-square&color=brightgreen" alt="Total downloads" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/zidniryi/unbagrnd?style=flat-square&color=lightgrey" alt="License" /></a>
@@ -509,6 +513,12 @@ release assets — see [How it works](#how-it-works) above.
 Issues and pull requests are welcome. This is a small, focused tool; the
 [non-negotiable constraints](#unbagrnd) above (local-only, free, offline
 after setup) apply to any contribution.
+
+### Translations
+
+The app speaks English and 简体中文, chosen under Settings → Language ("Auto"
+follows the system language). To add a language, see
+[`src/locales/README.md`](src/locales/README.md).
 
 ## Support
 

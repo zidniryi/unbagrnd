@@ -12,6 +12,10 @@ use crate::models::{self, DEFAULT_MODEL_KEY};
 /// [`crate::commands::write_output`]).
 pub const EXPORT_FORMATS: &[&str] = &["png", "svg", "webp"];
 
+/// UI language choices; "auto" follows the system language. Keep in step with
+/// `LANGUAGES` in `src/i18n.js`.
+pub const LANGUAGES: &[&str] = &["auto", "en", "zh-CN"];
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -22,10 +26,17 @@ pub struct Settings {
     /// output is saved in (see [`crate::commands::write_output`]).
     #[serde(default = "default_export_format")]
     pub export_format: String,
+    /// One of [`LANGUAGES`].
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 fn default_export_format() -> String {
     "png".to_string()
+}
+
+fn default_language() -> String {
+    "auto".to_string()
 }
 
 impl Default for Settings {
@@ -34,6 +45,7 @@ impl Default for Settings {
             selected_model: DEFAULT_MODEL_KEY.to_string(),
             theme: "system".to_string(),
             export_format: default_export_format(),
+            language: default_language(),
         }
     }
 }
@@ -64,6 +76,9 @@ pub fn load_settings(app: &AppHandle) -> Result<Settings, String> {
     }
     if !EXPORT_FORMATS.contains(&settings.export_format.as_str()) {
         settings.export_format = default_export_format();
+    }
+    if !LANGUAGES.contains(&settings.language.as_str()) {
+        settings.language = default_language();
     }
     Ok(settings)
 }
@@ -101,6 +116,16 @@ pub async fn set_theme(app: &AppHandle, theme: &str) -> Result<Settings, String>
     }
     let mut settings = load_settings(app)?;
     settings.theme = theme.to_string();
+    save(app, &settings).await?;
+    Ok(settings)
+}
+
+pub async fn set_language(app: &AppHandle, language: &str) -> Result<Settings, String> {
+    if !LANGUAGES.contains(&language) {
+        return Err(format!("unknown language \"{language}\""));
+    }
+    let mut settings = load_settings(app)?;
+    settings.language = language.to_string();
     save(app, &settings).await?;
     Ok(settings)
 }

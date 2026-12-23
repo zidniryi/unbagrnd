@@ -8,9 +8,22 @@ const { getCurrentWebview } = window.__TAURI__.webview;
 const { ask, open, save } = window.__TAURI__.dialog;
 const { revealItemInDir } = window.__TAURI__.opener;
 const { getVersion } = window.__TAURI__.app;
+const { getCurrentWindow } = window.__TAURI__.window;
 
-const IMAGE_FILTERS = [
-  { name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "tiff", "tif", "gif"] },
+import {
+  LANGUAGES,
+  applyTranslations,
+  bindText,
+  hasKey,
+  loadCatalogs,
+  localizeError,
+  resolveLanguage,
+  setLanguage,
+  t,
+} from "./i18n.js";
+
+const imageFilters = () => [
+  { name: t("common.images"), extensions: ["png", "jpg", "jpeg", "webp", "bmp", "tiff", "tif", "gif"] },
 ];
 
 // Models at or above this size get a confirmation dialog before downloading.
@@ -49,6 +62,7 @@ const settingsBtn = $("settings-btn");
 const settingsOverlay = $("settings-overlay");
 const settingsCloseBtn = $("settings-close-btn");
 const themeSelect = $("theme-select");
+const languageSelect = $("language-select");
 const exportFormatSelect = $("export-format-select");
 const settingsModelList = $("settings-model-list");
 const clearAllModelsBtn = $("clear-all-models-btn");
@@ -243,11 +257,22 @@ let batchBackgroundHex = null; // null = keep transparent
 let batchGradient = null; // { from, to, angleDeg } | null
 let batchShadowPreset = "natural";
 
-function setStatus(text) {
-  statusLine.textContent = text;
+/** Shows `key` (from the locale files) in the status line; it follows language changes. */
+function setStatus(key, params = {}) {
+  bindText(statusLine, () => t(key, params));
+}
+
+/** `key` with the backend error `err` as its `{error}` part. */
+function setStatusError(key, err) {
+  bindText(statusLine, () => t(key, { error: localizeError(err) }));
+}
+
+/** Reports a failure. */
+function fail(err) {
+  setStatusError("status.failed", err);
   // The status line sits at the bottom of the page - off-screen on a phone
   // and hidden under the editors - so a failure is also raised as a toast.
-  if (text.startsWith("Failed:")) showToast(text, { kind: "error" });
+  showToast(statusLine.textContent, { kind: "error" });
 }
 
 // ---------------------------------------------------------------------
@@ -320,7 +345,7 @@ function showToast(message, { kind = "success", actionLabel = null, onAction = n
   close.type = "button";
   close.className = "toast__close";
   close.textContent = "✕";
-  close.setAttribute("aria-label", "Dismiss");
+  close.setAttribute("aria-label", t("common.dismiss"));
   close.setAttribute("data-keep-enabled", "");
   close.addEventListener("click", () => dismissToast(el));
   el.appendChild(close);
@@ -345,14 +370,14 @@ function baseName(path) {
 function revealSavedFile(path) {
   if (!path) return;
   revealItemInDir(path).catch(() => {
-    invoke("reveal_last_export_in_gallery").catch((err) => setStatus(String(err)));
+    invoke("reveal_last_export_in_gallery").catch(fail);
   });
 }
 
 /** "Saved" toast with a Show action for a file the app just wrote. */
 function toastSaved(label, path) {
   showToast(`${label} - ${baseName(path)}`, {
-    actionLabel: "Show",
+    actionLabel: t("common.show"),
     onAction: () => revealSavedFile(path),
   });
 }
@@ -376,6 +401,17 @@ function findModel(key) {
   return models.find((m) => m.key === key);
 }
 
+/** Translated model name/description, falling back to the backend's English. */
+function modelName(m) {
+  const key = `model.${m.key}.name`;
+  return hasKey(key) ? t(key) : m.displayName;
+}
+
+function modelDescription(m) {
+  const key = `model.${m.key}.description`;
+  return hasKey(key) ? t(key) : m.description;
+}
+
 // ---------------------------------------------------------------------
 // Models: list, select, download, clear
 // ---------------------------------------------------------------------
@@ -392,7 +428,7 @@ function populateModelSelect() {
   for (const m of models) {
     const opt = document.createElement("option");
     opt.value = m.key;
-    opt.textContent = m.downloaded ? m.displayName : `${m.displayName} (${formatBytes(m.sizeBytes)})`;
+    opt.textContent = m.downloaded ? modelName(m) : `${modelName(m)} (${formatBytes(m.sizeBytes)})`;
     modelSelect.appendChild(opt);
   }
   if (selectedModelKey) modelSelect.value = selectedModelKey;
@@ -401,7 +437,7 @@ function populateModelSelect() {
 function renderModelBar() {
   const info = findModel(selectedModelKey);
   if (!info) return;
-  modelDesc.textContent = info.description;
+  modelDesc.textContent = modelDescription(info);
 
   const progress = activeProgress[selectedModelKey];
   if (progress) {
@@ -410,7 +446,7 @@ function renderModelBar() {
     const pct = progress.total > 0 ? Math.min(100, (progress.downloaded / progress.total) * 100) : 0;
     modelProgressFill.style.width = `${pct}%`;
     modelProgressLabel.textContent = `${formatBytes(progress.downloaded)} / ${formatBytes(progress.total)}`;
-    modelBadge.textContent = "Downloading…";
+    modelBadge.textContent = t("model.downloading");
     modelBadge.className = "model-badge badge-warn";
     return;
   }
@@ -418,11 +454,11 @@ function renderModelBar() {
   modelDownloadProgress.hidden = true;
   if (info.downloaded) {
     modelDownloadBtn.hidden = true;
-    modelBadge.textContent = "Ready";
+    modelBadge.textContent = t("model.ready");
     modelBadge.className = "model-badge badge-ready";
   } else {
     modelDownloadBtn.hidden = false;
-    modelBadge.textContent = `Not downloaded (${formatBytes(info.sizeBytes)})`;
+    modelBadge.textContent = t("model.notDownloaded", { size: formatBytes(info.sizeBytes) });
     modelBadge.className = "model-badge badge-warn";
   }
 }
@@ -440,23 +476,23 @@ function renderSettingsModelList() {
 
     const nameEl = document.createElement("div");
     nameEl.className = "settings-model-name";
-    nameEl.textContent = m.displayName;
+    nameEl.textContent = modelName(m);
     if (isSelected) {
       const badge = document.createElement("span");
       badge.className = "model-current-badge";
-      badge.textContent = "Current";
+      badge.textContent = t("model.current");
       nameEl.appendChild(badge);
     }
     info.appendChild(nameEl);
 
     const descEl = document.createElement("div");
     descEl.className = "settings-model-desc";
-    descEl.textContent = m.description;
+    descEl.textContent = modelDescription(m);
     info.appendChild(descEl);
 
     const metaEl = document.createElement("div");
     metaEl.className = "settings-model-meta";
-    metaEl.textContent = `${formatBytes(m.sizeBytes)}${m.downloaded ? " · Downloaded" : ""}`;
+    metaEl.textContent = `${formatBytes(m.sizeBytes)}${m.downloaded ? ` · ${t("model.downloaded")}` : ""}`;
     info.appendChild(metaEl);
 
     li.appendChild(info);
@@ -483,7 +519,7 @@ function renderSettingsModelList() {
         const useBtn = document.createElement("button");
         useBtn.className = "btn btn-secondary btn-sm";
         useBtn.type = "button";
-        useBtn.textContent = "Use";
+        useBtn.textContent = t("model.use");
         useBtn.addEventListener("click", () => selectModel(m.key));
         actions.appendChild(useBtn);
       }
@@ -491,10 +527,10 @@ function renderSettingsModelList() {
         const clearBtn = document.createElement("button");
         clearBtn.className = "btn btn-link";
         clearBtn.type = "button";
-        clearBtn.textContent = "Clear";
+        clearBtn.textContent = t("common.clear");
         if (isSelected) {
           clearBtn.disabled = true;
-          clearBtn.title = "Can't clear the model currently in use";
+          clearBtn.title = t("model.clearInUse");
         }
         clearBtn.addEventListener("click", () => clearOneModel(m.key));
         actions.appendChild(clearBtn);
@@ -502,7 +538,7 @@ function renderSettingsModelList() {
         const dlBtn = document.createElement("button");
         dlBtn.className = "btn btn-primary btn-sm";
         dlBtn.type = "button";
-        dlBtn.textContent = "Download";
+        dlBtn.textContent = t("common.download");
         dlBtn.addEventListener("click", () => downloadOneModel(m.key));
         actions.appendChild(dlBtn);
       }
@@ -524,7 +560,7 @@ function downloadModelWithProgress(key) {
       const info = await invoke("download_model", { key });
       const idx = models.findIndex((m) => m.key === key);
       if (idx >= 0) models[idx] = info;
-      showToast(`${info.displayName} downloaded`);
+      showToast(t("model.downloadedToast", { name: modelName(info) }));
       return info;
     } finally {
       delete activeProgress[key];
@@ -543,11 +579,10 @@ async function ensureModelReady(key) {
   if (info?.downloaded) return info;
   if (info && info.sizeBytes >= LARGE_MODEL_THRESHOLD) {
     const proceed = await ask(
-      `"${info.displayName}" is ${formatBytes(info.sizeBytes)}. Download it now? ` +
-        "This happens once — it's cached on your device afterward.",
-      { title: "Download model", kind: "info" },
+      t("model.confirmMessage", { name: modelName(info), size: formatBytes(info.sizeBytes) }),
+      { title: t("model.confirmTitle"), kind: "info", okLabel: t("settings.yes"), cancelLabel: t("settings.no") },
     );
-    if (!proceed) throw new Error("Download cancelled.");
+    if (!proceed) throw new Error(t("model.downloadCancelled"));
   }
   return downloadModelWithProgress(key);
 }
@@ -566,11 +601,11 @@ async function selectModel(key) {
     populateModelSelect();
     renderModelBar();
     renderSettingsModelList();
-    setStatus(`Failed: ${err}`);
+    fail(err);
     return;
   }
   await refreshModelsList();
-  setStatus("Ready.");
+  setStatus("common.ready");
 }
 
 async function downloadOneModel(key) {
@@ -578,7 +613,7 @@ async function downloadOneModel(key) {
     await ensureModelReady(key);
     await refreshModelsList();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 }
 
@@ -587,7 +622,7 @@ async function clearOneModel(key) {
     await invoke("clear_model", { key });
     await refreshModelsList();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 }
 
@@ -599,25 +634,73 @@ modelDownloadBtn.addEventListener("click", async () => {
   try {
     await ensureModelReady(selectedModelKey);
     await refreshModelsList();
-    setStatus("Ready.");
+    setStatus("common.ready");
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 });
 
 clearAllModelsBtn.addEventListener("click", async () => {
   const proceed = await ask(
-    "Remove all downloaded models from disk? You'll need to re-download them next time you use them.",
-    { title: "Clear all models", kind: "warning" },
+    t("settings.clearAllMessage"),
+    { title: t("settings.clearAllTitle"), kind: "warning", okLabel: t("settings.yes"), cancelLabel: t("settings.no") },
   );
   if (!proceed) return;
   try {
     await invoke("clear_all_models");
     await refreshModelsList();
-    setStatus("Cleared all cached models.");
+    setStatus("status.modelsCleared");
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
+});
+
+// ---------------------------------------------------------------------
+// Language
+// ---------------------------------------------------------------------
+
+let languagePreference = "auto"; // "auto" or a code from LANGUAGES
+
+for (const { code, label } of LANGUAGES) {
+  const option = document.createElement("option");
+  option.value = code;
+  option.textContent = label;
+  languageSelect.appendChild(option);
+}
+
+/** Switches to `preference` and redraws everything on screen that has text. */
+function applyLanguage(preference) {
+  languagePreference = preference;
+  languageSelect.value = preference;
+  setLanguage(resolveLanguage(preference, navigator.languages ?? [navigator.language]));
+  applyTranslations();
+  refreshOutputDirDisplay();
+  populateSizeSelect(bgSizeSelect);
+  populateSizeSelect(batchSizeSelect);
+  if (models.length > 0) {
+    populateModelSelect();
+    renderModelBar();
+    renderSettingsModelList();
+  }
+  const title = t("app.windowTitle");
+  document.title = title;
+  if (!IS_ANDROID) getCurrentWindow().setTitle(title).catch(() => {});
+}
+
+languageSelect.addEventListener("change", async () => {
+  const previous = languagePreference;
+  applyLanguage(languageSelect.value);
+  try {
+    await invoke("set_language", { language: languagePreference });
+  } catch (err) {
+    applyLanguage(previous);
+    fail(err);
+  }
+});
+
+// "Auto" keeps following the system language while the app is open.
+window.addEventListener("languagechange", () => {
+  if (languagePreference === "auto") applyLanguage("auto");
 });
 
 // ---------------------------------------------------------------------
@@ -651,7 +734,7 @@ themeSelect.addEventListener("change", async () => {
   try {
     await invoke("set_theme", { theme });
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 });
 
@@ -663,7 +746,7 @@ exportFormatSelect.addEventListener("change", async () => {
   } catch (err) {
     exportFormat = previous;
     exportFormatSelect.value = previous;
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 });
 
@@ -689,9 +772,7 @@ tabBatch.addEventListener("click", () => activateTab("batch"));
 // ---------------------------------------------------------------------
 
 function refreshOutputDirDisplay() {
-  outputDirDisplay.textContent = IS_ANDROID
-    ? "Saved next to the source photo, and to your Gallery"
-    : (outputDir ?? "Same folder as the original image");
+  outputDirDisplay.textContent = IS_ANDROID ? t("output.android") : (outputDir ?? t("output.sameFolder"));
   clearOutputDirBtn.hidden = outputDir === null;
 }
 
@@ -706,7 +787,7 @@ if (IS_ANDROID) {
         refreshOutputDirDisplay();
       }
     } catch (err) {
-      setStatus(String(err));
+      fail(err);
     }
   });
 }
@@ -721,7 +802,7 @@ clearOutputDirBtn.addEventListener("click", () => {
 // ---------------------------------------------------------------------
 
 singlePickBtn.addEventListener("click", async () => {
-  const picked = await open({ multiple: false, directory: false, filters: IMAGE_FILTERS });
+  const picked = await open({ multiple: false, directory: false, filters: imageFilters() });
   if (picked) {
     await processSingle(picked);
   }
@@ -737,12 +818,12 @@ async function exportMask() {
   if (busy) return;
   setBusy(true);
   try {
-    setStatus("Saving mask…");
+    setStatus("status.savingMask");
     const outputPath = await invoke("export_mask", { outputDir, exportFormat });
-    setStatus(`Saved mask to ${outputPath}`);
-    toastSaved("Mask saved", outputPath);
+    setStatus("status.maskSavedTo", { path: outputPath });
+    toastSaved(t("status.maskSaved"), outputPath);
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
     if (!refineOverlay.hidden) updateRefineControls();
@@ -763,13 +844,13 @@ async function copyToClipboard(command, args = {}) {
   if (busy) return;
   setBusy(true);
   try {
-    setStatus("Copying…");
+    setStatus("status.copying");
     await invoke(command, args);
-    setStatus("Copied to the clipboard.");
-    showToast("Copied to the clipboard");
+    setStatus("status.copiedSentence");
+    showToast(t("status.copied"));
   } catch (err) {
-    setStatus(`Copy failed: ${err}`);
-    showToast(`Copy failed: ${err}`, { kind: "error" });
+    setStatusError("status.copyFailed", err);
+    showToast(statusLine.textContent, { kind: "error" });
   } finally {
     setBusy(false);
   }
@@ -821,8 +902,8 @@ async function pasteFromSystemClipboard() {
     const path = await invoke("paste_clipboard_image", { fileStem: pastedFileStem() });
     await processPastedPath(path);
   } catch (err) {
-    setStatus(`Paste failed: ${err}`);
-    showToast(`Nothing to paste: ${err}`, { kind: "warning" });
+    setStatusError("status.pasteFailed", err);
+    showToast(t("status.nothingToPaste", { error: localizeError(err) }), { kind: "warning" });
   }
 }
 
@@ -849,8 +930,8 @@ document.addEventListener("paste", async (event) => {
     const path = await invoke("save_pasted_image", { dataUrl, fileStem: pastedFileStem() });
     await processPastedPath(path);
   } catch (err) {
-    setStatus(`Paste failed: ${err}`);
-    showToast(`Paste failed: ${err}`, { kind: "error" });
+    setStatusError("status.pasteFailed", err);
+    showToast(statusLine.textContent, { kind: "error" });
   }
 });
 
@@ -951,15 +1032,15 @@ async function processSingle(path) {
   setBusy(true);
   singleDropzone.hidden = true;
   singleResult.hidden = true;
-  singleLoadingText.textContent = "Preparing…";
+  bindText(singleLoadingText, () => t("common.preparing"));
   singleLoading.hidden = false;
   const progress = startFakeProgress(singleProgressFill, singleProgressLabel);
   try {
-    setStatus("Preparing…");
+    setStatus("common.preparing");
     await ensureModelReady(selectedModelKey);
 
-    setStatus("Removing background…");
-    singleLoadingText.textContent = "Removing background…";
+    setStatus("single.removing");
+    bindText(singleLoadingText, () => t("single.removing"));
     const result = await invoke("remove_background_single", {
       inputPath: path,
       outputDir,
@@ -980,12 +1061,12 @@ async function processSingle(path) {
     singleLoading.hidden = true;
     singleDropzone.hidden = true;
     singleResult.hidden = false;
-    setStatus("Done.");
+    setStatus("status.done");
   } catch (err) {
     progress.stop();
     singleLoading.hidden = true;
     singleDropzone.hidden = false;
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
   }
@@ -1000,17 +1081,17 @@ const PASTEL_COLORS = ["#fbe4ea", "#fbe8d3", "#fdf6e3", "#e3f7ea", "#dbeafe", "#
 const NEUTRAL_COLORS = ["#d1d5db", "#9ca3af", "#6b7280", "#e7d9c9", "#c9a97e", "#7c5a3a"];
 // The usual red and blue backdrops for Indonesian ID photos (pas foto).
 const ID_PHOTO_COLORS = [
-  { hex: "#d7262b", title: "ID photo red (merah)" },
-  { hex: "#1e4fa3", title: "ID photo blue (biru)" },
+  { hex: "#d7262b", titleKey: "bg.idRed" },
+  { hex: "#1e4fa3", titleKey: "bg.idBlue" },
 ];
 const ID_PHOTO_RED = ID_PHOTO_COLORS[0].hex;
 const GRADIENT_PRESETS = [
-  { from: "#ffffff", to: "#e2e8f0", angleDeg: 180, title: "Studio light" },
-  { from: "#a1c4fd", to: "#c2e9fb", angleDeg: 180, title: "Sky" },
-  { from: "#ffecd2", to: "#fcb69f", angleDeg: 135, title: "Peach" },
-  { from: "#fbc2eb", to: "#a6c1ee", angleDeg: 135, title: "Candy" },
-  { from: "#d4fc79", to: "#96e6a1", angleDeg: 135, title: "Mint" },
-  { from: "#4b5563", to: "#111827", angleDeg: 180, title: "Studio dark" },
+  { from: "#ffffff", to: "#e2e8f0", angleDeg: 180, titleKey: "bg.gradient.studioLight" },
+  { from: "#a1c4fd", to: "#c2e9fb", angleDeg: 180, titleKey: "bg.gradient.sky" },
+  { from: "#ffecd2", to: "#fcb69f", angleDeg: 135, titleKey: "bg.gradient.peach" },
+  { from: "#fbc2eb", to: "#a6c1ee", angleDeg: 135, titleKey: "bg.gradient.candy" },
+  { from: "#d4fc79", to: "#96e6a1", angleDeg: 135, titleKey: "bg.gradient.mint" },
+  { from: "#4b5563", to: "#111827", angleDeg: 180, titleKey: "bg.gradient.studioDark" },
 ];
 
 /**
@@ -1021,17 +1102,17 @@ const GRADIENT_PRESETS = [
  * where the shoulders run off the frame). ID photo sizes are at 300 dpi.
  */
 const SIZE_PRESETS = [
-  { key: "original", label: "Original size", crop: false, padding: 0 },
-  { key: "subject", label: "Crop to subject", crop: true, padding: 5 },
-  { key: "square-1000", group: "Marketplace", label: "Square 1:1 — 1000×1000", w: 1000, h: 1000, crop: true, padding: 8 },
-  { key: "square-2000", group: "Marketplace", label: "Square 1:1 HD — 2000×2000", w: 2000, h: 2000, crop: true, padding: 8 },
-  { key: "id-2x3", group: "ID photo (pas foto)", label: "2×3 cm — 236×354", w: 236, h: 354, crop: true, padding: 8, align: "bottom", idPhoto: true },
-  { key: "id-3x4", group: "ID photo (pas foto)", label: "3×4 cm — 354×472", w: 354, h: 472, crop: true, padding: 8, align: "bottom", idPhoto: true },
-  { key: "id-4x6", group: "ID photo (pas foto)", label: "4×6 cm — 472×709", w: 472, h: 709, crop: true, padding: 8, align: "bottom", idPhoto: true },
-  { key: "ig-square", group: "Social", label: "Instagram post 1:1 — 1080×1080", w: 1080, h: 1080, crop: true, padding: 8 },
-  { key: "ig-portrait", group: "Social", label: "Instagram portrait 4:5 — 1080×1350", w: 1080, h: 1350, crop: true, padding: 8 },
-  { key: "ig-story", group: "Social", label: "Story 9:16 — 1080×1920", w: 1080, h: 1920, crop: true, padding: 10 },
-  { key: "wa-sticker", group: "Social", label: "WhatsApp sticker — 512×512", w: 512, h: 512, crop: true, padding: 4, sticker: true },
+  { key: "original", labelKey: "bg.size.original", crop: false, padding: 0 },
+  { key: "subject", labelKey: "bg.size.subject", crop: true, padding: 5 },
+  { key: "square-1000", groupKey: "bg.group.marketplace", labelKey: "bg.size.square1000", w: 1000, h: 1000, crop: true, padding: 8 },
+  { key: "square-2000", groupKey: "bg.group.marketplace", labelKey: "bg.size.square2000", w: 2000, h: 2000, crop: true, padding: 8 },
+  { key: "id-2x3", groupKey: "bg.group.idPhoto", labelKey: "bg.size.id2x3", w: 236, h: 354, crop: true, padding: 8, align: "bottom", idPhoto: true },
+  { key: "id-3x4", groupKey: "bg.group.idPhoto", labelKey: "bg.size.id3x4", w: 354, h: 472, crop: true, padding: 8, align: "bottom", idPhoto: true },
+  { key: "id-4x6", groupKey: "bg.group.idPhoto", labelKey: "bg.size.id4x6", w: 472, h: 709, crop: true, padding: 8, align: "bottom", idPhoto: true },
+  { key: "ig-square", groupKey: "bg.group.social", labelKey: "bg.size.igSquare", w: 1080, h: 1080, crop: true, padding: 8 },
+  { key: "ig-portrait", groupKey: "bg.group.social", labelKey: "bg.size.igPortrait", w: 1080, h: 1350, crop: true, padding: 8 },
+  { key: "ig-story", groupKey: "bg.group.social", labelKey: "bg.size.igStory", w: 1080, h: 1920, crop: true, padding: 10 },
+  { key: "wa-sticker", groupKey: "bg.group.social", labelKey: "bg.size.waSticker", w: 512, h: 512, crop: true, padding: 4, sticker: true },
 ];
 
 function findSizePreset(key) {
@@ -1040,24 +1121,26 @@ function findSizePreset(key) {
 
 /** Fills a <select> with SIZE_PRESETS, grouped by `group`. */
 function populateSizeSelect(select) {
+  const selected = select.value;
   select.innerHTML = "";
   const groups = new Map();
   for (const preset of SIZE_PRESETS) {
     const option = document.createElement("option");
     option.value = preset.key;
-    option.textContent = preset.label;
-    if (!preset.group) {
+    option.textContent = t(preset.labelKey);
+    if (!preset.groupKey) {
       select.appendChild(option);
       continue;
     }
-    if (!groups.has(preset.group)) {
+    if (!groups.has(preset.groupKey)) {
       const optgroup = document.createElement("optgroup");
-      optgroup.label = preset.group;
-      groups.set(preset.group, optgroup);
+      optgroup.label = t(preset.groupKey);
+      groups.set(preset.groupKey, optgroup);
       select.appendChild(optgroup);
     }
-    groups.get(preset.group).appendChild(option);
+    groups.get(preset.groupKey).appendChild(option);
   }
+  if (selected) select.value = selected;
 }
 
 /** The backend's FrameSpec for a preset plus crop/padding choices, or null for "leave the image as is". */
@@ -1070,6 +1153,12 @@ function frameSpecFor(preset, crop, paddingPct) {
     height: preset.h ?? null,
     align: preset.align ?? null,
   };
+}
+
+/** A tooltip on a generated element that `applyTranslations` keeps up to date. */
+function setTitleKey(el, key) {
+  el.dataset.i18nTitle = key;
+  el.title = t(key);
 }
 
 function cssGradient(g) {
@@ -1108,7 +1197,7 @@ function buildGradientRow(container, onSelect) {
     btn.type = "button";
     btn.className = "swatch gradient-swatch";
     btn.style.background = cssGradient(gradient);
-    btn.title = gradient.title;
+    setTitleKey(btn, gradient.titleKey);
     btn.addEventListener("click", () => onSelect(gradient, btn));
     container.appendChild(btn);
   }
@@ -1118,12 +1207,12 @@ function buildGradientRow(container, onSelect) {
 function buildIdPhotoRow() {
   bgSwatchesId.innerHTML = "";
   let red = null;
-  for (const { hex, title } of ID_PHOTO_COLORS) {
+  for (const { hex, titleKey } of ID_PHOTO_COLORS) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "swatch";
     btn.style.background = hex;
-    btn.title = title;
+    setTitleKey(btn, titleKey);
     btn.addEventListener("click", () => selectBackgroundSwatch(hex, btn));
     bgSwatchesId.appendChild(btn);
     if (hex === ID_PHOTO_RED) red = btn;
@@ -1161,11 +1250,11 @@ function renderBgSizeControls() {
   bgPaddingLabel.textContent = `${bgPaddingPct}%`;
   let hint = "";
   if (preset.idPhoto) {
-    hint = "Pick a red or blue ID photo background above. Printed at 300 dpi.";
+    hint = t("bg.hintIdPhoto");
   } else if (preset.sticker) {
-    hint = "Tip: choose WebP in Settings, and keep the background transparent, for a WhatsApp sticker.";
+    hint = t("bg.hintSticker");
   } else if (preset.w) {
-    hint = `Saved at exactly ${preset.w}×${preset.h} px; the subject is scaled to fit.`;
+    hint = t("bg.hintExact", { width: preset.w, height: preset.h });
   }
   bgSizeHint.textContent = hint;
 }
@@ -1178,7 +1267,7 @@ bgSizeSelect.addEventListener("change", () => {
   renderBgSizeControls();
   // An ID photo needs a backdrop; default to red if none is picked yet.
   if (preset.idPhoto && bgBackgroundHex === null && bgGradient === null) {
-    const red = bgSwatchesId.querySelector(`[title^="ID photo red"]`);
+    const red = bgSwatchesId.querySelector('[data-i18n-title="bg.idRed"]');
     if (red) {
       selectBackgroundSwatch(ID_PHOTO_RED, red);
       return;
@@ -1228,7 +1317,7 @@ function buildBasicSwatchRow() {
   const transparentBtn = document.createElement("button");
   transparentBtn.type = "button";
   transparentBtn.className = "swatch transparent-swatch";
-  transparentBtn.title = "Transparent";
+  setTitleKey(transparentBtn, "common.transparent");
   transparentBtn.addEventListener("click", () => selectBackgroundSwatch(null, transparentBtn));
   bgSwatchesBasic.appendChild(transparentBtn);
 
@@ -1245,7 +1334,7 @@ function buildBasicSwatchRow() {
   const customInput = document.createElement("input");
   customInput.type = "color";
   customInput.className = "swatch custom-swatch";
-  customInput.title = "Custom color";
+  setTitleKey(customInput, "common.customColor");
   customInput.value = "#8855ee";
   customInput.addEventListener("input", () => selectBackgroundSwatch(customInput.value, customInput));
   bgSwatchesBasic.appendChild(customInput);
@@ -1343,7 +1432,7 @@ async function updateBgPreview() {
     if (requestId !== bgPreviewRequestId) return; // superseded by a newer request
     bgEditorPreview.src = dataUrl;
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     // Only the most recent request gets to clear the loading state — an
     // older, superseded request finishing later must not hide it while a
@@ -1444,16 +1533,16 @@ bgEditorDownloadBtn.addEventListener("click", async () => {
   if (busy) return;
   setBusy(true);
   try {
-    setStatus("Saving…");
+    setStatus("status.saving");
     const outputPath = await invoke("export_background", {
       outputDir,
       ...currentBgEditArgs(),
       exportFormat,
     });
-    setStatus(`Saved to ${outputPath}`);
-    toastSaved("Image saved", outputPath);
+    setStatus("status.savedTo", { path: outputPath });
+    toastSaved(t("status.imageSaved"), outputPath);
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
   }
@@ -1597,7 +1686,7 @@ async function updateRefinePreview() {
     refineBaseImg = await loadImage(dataUrl);
     redrawRefineCanvasBase();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     if (requestId === refinePreviewRequestId) refineLoading.hidden = true;
   }
@@ -1614,10 +1703,8 @@ refineModeRow.addEventListener("click", async (event) => {
   for (const el of refineModeRow.querySelectorAll(".bg-shadow-preset")) {
     el.classList.toggle("active", el === btn);
   }
-  refineModeHint.textContent =
-    refineMode === "erase"
-      ? "Paint over parts of the subject you want to remove."
-      : "Paint over parts of the subject you want to bring back.";
+  const hintKey = refineMode === "erase" ? "refine.eraseHint" : "refine.restoreHint";
+  bindText(refineModeHint, () => t(hintKey));
   refineRestoreToGroup.hidden = refineMode !== "restore";
 });
 
@@ -1638,8 +1725,6 @@ refineBrushSizeInput.addEventListener("input", () => {
 });
 
 // ---- Edge adjustments (shift / smooth / feather) ----
-
-const EDGE_HINT_DEFAULT = edgeHint.textContent.replace(/\s+/g, " ").trim();
 
 /** Slider units are 0.1% of the image's longer side; the backend takes percentages. */
 function currentEdgeSpec() {
@@ -1673,13 +1758,8 @@ function updateEdgeControls() {
   const pending = edgePending();
   edgeApplyBtn.disabled = disabled || !pending;
   edgeResetBtn.disabled = disabled || !pending;
-  if (hasStrokes) {
-    edgeHint.textContent = "Apply or clear your brush strokes first to adjust the edge.";
-  } else if (pending) {
-    edgeHint.textContent = "Apply or reset this adjustment before painting again.";
-  } else {
-    edgeHint.textContent = EDGE_HINT_DEFAULT;
-  }
+  const hintKey = hasStrokes ? "refine.edgeHintStrokes" : pending ? "refine.edgeHintPending" : "refine.edgeHint";
+  bindText(edgeHint, () => t(hintKey));
 }
 
 /** Zeroes the sliders and drops any in-flight preview, without touching the canvas. */
@@ -1716,7 +1796,7 @@ async function updateEdgePreview() {
     if (requestId !== edgePreviewRequestId) return;
     redrawRefineCanvasBase(img);
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     if (requestId === edgePreviewRequestId) refineLoading.hidden = true;
   }
@@ -1758,10 +1838,10 @@ edgeApplyBtn.addEventListener("click", async () => {
     resetEdgeValues();
     redrawRefineCanvasBase();
     previewAfter.src = dataUrl;
-    setStatus("Applied edge adjustment.");
-    showToast("Edge adjustment applied", { duration: 2200 });
+    setStatus("status.edgeApplied");
+    showToast(t("status.edgeAppliedToast"), { duration: 2200 });
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     refineLoading.hidden = true;
     refineLocked = false;
@@ -1813,11 +1893,11 @@ async function applyPendingStrokes() {
     previewAfter.src = dataUrl;
     updateRefineStrokeButtons();
     updateRefineUndoRedoButtons();
-    setStatus("Applied.");
-    showToast("Brush edits applied", { duration: 2200 });
+    setStatus("status.applied");
+    showToast(t("status.brushApplied"), { duration: 2200 });
     ok = true;
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     refineLoading.hidden = true;
     refineLocked = false;
@@ -1848,7 +1928,7 @@ refineUndoBtn.addEventListener("click", async () => {
     previewAfter.src = dataUrl;
     updateRefineUndoRedoButtons();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     refineLoading.hidden = true;
     refineLocked = false;
@@ -1874,7 +1954,7 @@ refineRedoBtn.addEventListener("click", async () => {
     previewAfter.src = dataUrl;
     updateRefineUndoRedoButtons();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     refineLoading.hidden = true;
     refineLocked = false;
@@ -1893,12 +1973,12 @@ refineDownloadBtn.addEventListener("click", async () => {
   if (busy) return;
   setBusy(true);
   try {
-    setStatus("Saving…");
+    setStatus("status.saving");
     const outputPath = await invoke("export_refine", { outputDir, exportFormat });
-    setStatus(`Saved to ${outputPath}`);
-    toastSaved("Cutout saved", outputPath);
+    setStatus("status.savedTo", { path: outputPath });
+    toastSaved(t("status.cutoutSaved"), outputPath);
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
     updateRefineControls();
@@ -1917,7 +1997,7 @@ singleRefineBtn.addEventListener("click", async () => {
 
   refineBrushSizeInput.value = "10";
   refineBrushSizeLabel.textContent = "10%";
-  refineModeHint.textContent = "Paint over parts of the subject you want to remove.";
+  bindText(refineModeHint, () => t("refine.eraseHint"));
   refineRestoreToGroup.hidden = true;
   for (const el of refineModeRow.querySelectorAll(".bg-shadow-preset")) {
     el.classList.toggle("active", el.dataset.mode === "erase");
@@ -1950,7 +2030,7 @@ singleRefineBtn.addEventListener("click", async () => {
     refineCanvas.height = baseImg.naturalHeight;
     redrawRefineCanvasBase();
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
     refineOverlay.hidden = true;
   } finally {
     refineLoading.hidden = true;
@@ -1962,7 +2042,7 @@ singleRefineBtn.addEventListener("click", async () => {
 // ---------------------------------------------------------------------
 
 batchPickFilesBtn.addEventListener("click", async () => {
-  const picked = await open({ multiple: true, directory: false, filters: IMAGE_FILTERS });
+  const picked = await open({ multiple: true, directory: false, filters: imageFilters() });
   if (picked && picked.length > 0) {
     await processBatch(picked);
   }
@@ -2016,7 +2096,7 @@ function buildBatchSwatches() {
   const transparentBtn = document.createElement("button");
   transparentBtn.type = "button";
   transparentBtn.className = "swatch transparent-swatch selected";
-  transparentBtn.title = "Transparent";
+  setTitleKey(transparentBtn, "common.transparent");
   transparentBtn.addEventListener("click", () => select(null, transparentBtn));
   batchSwatchesEl.appendChild(transparentBtn);
 
@@ -2033,17 +2113,17 @@ function buildBatchSwatches() {
   const customInput = document.createElement("input");
   customInput.type = "color";
   customInput.className = "swatch custom-swatch";
-  customInput.title = "Custom color";
+  setTitleKey(customInput, "common.customColor");
   customInput.value = "#8855ee";
   customInput.addEventListener("input", () => select(customInput.value, customInput));
   batchSwatchesEl.appendChild(customInput);
 
-  for (const { hex, title } of ID_PHOTO_COLORS) {
+  for (const { hex, titleKey } of ID_PHOTO_COLORS) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "swatch";
     btn.style.background = hex;
-    btn.title = title;
+    setTitleKey(btn, titleKey);
     btn.addEventListener("click", () => select(hex, btn));
     batchSwatchesEl.appendChild(btn);
   }
@@ -2053,7 +2133,7 @@ function buildBatchSwatches() {
     btn.type = "button";
     btn.className = "swatch gradient-swatch";
     btn.style.background = cssGradient(gradient);
-    btn.title = gradient.title;
+    setTitleKey(btn, gradient.titleKey);
     btn.addEventListener("click", () => select(null, btn, gradient));
     batchSwatchesEl.appendChild(btn);
   }
@@ -2126,7 +2206,7 @@ function renderBatchRow(fileName) {
   nameEl.textContent = fileName;
   const statusEl = document.createElement("span");
   statusEl.className = "file-status pending";
-  statusEl.textContent = "Waiting…";
+  bindText(statusEl, () => t("batch.waiting"));
   li.append(thumbEl, nameEl, statusEl);
   batchFileList.appendChild(li);
   return { thumbEl, statusEl };
@@ -2169,20 +2249,25 @@ function refreshBatchProgress() {
   batchProgressLabel.textContent = `${finished} / ${total}`;
 }
 
+/** "3 done", "1 failed", ... for the non-zero counts. */
+function batchCountParts({ done, error, cancelled }) {
+  const parts = [];
+  if (done > 0) parts.push(t("batch.countDone", { count: done }));
+  if (error > 0) parts.push(t("batch.countFailed", { count: error }));
+  if (cancelled > 0) parts.push(t("batch.countNotProcessed", { count: cancelled }));
+  return parts;
+}
+
 /** Updates the summary line and the Retry / ZIP buttons from the entries' states. */
 function updateBatchButtons() {
   const counts = batchCounts();
   const retryable = counts.error + counts.cancelled;
 
-  const parts = [];
-  if (counts.done > 0) parts.push(`${counts.done} done`);
-  if (counts.error > 0) parts.push(`${counts.error} failed`);
-  if (counts.cancelled > 0) parts.push(`${counts.cancelled} not processed`);
-  batchSummaryEl.textContent = parts.join(" · ");
+  bindText(batchSummaryEl, () => batchCountParts(counts).join(" · "));
 
   batchRetryBtn.hidden = busy || retryable === 0;
-  batchRetryBtn.textContent =
-    counts.cancelled === 0 ? `Retry failed (${retryable})` : `Process remaining (${retryable})`;
+  const retryKey = counts.cancelled === 0 ? "batch.retryFailed" : "batch.processRemaining";
+  bindText(batchRetryBtn, () => t(retryKey, { count: retryable }));
   // Android has no save-file dialog (see IS_ANDROID); outputs are already
   // published to the Gallery there.
   batchZipBtn.hidden = IS_ANDROID || busy || counts.done === 0;
@@ -2195,7 +2280,7 @@ function showEntryDone(entry, outputPath, afterDataUrl) {
   entry.message = null;
   lastBatchOutputDir = parentDir(outputPath);
   thumbEl.dataset.settled = "1";
-  statusEl.textContent = "Done";
+  bindText(statusEl, () => t("common.done"));
   statusEl.className = "file-status done";
   statusEl.title = "";
   thumbEl.innerHTML = "";
@@ -2210,20 +2295,23 @@ function showEntryError(entry, message) {
   const { thumbEl, statusEl } = entry.row;
   entry.status = "error";
   entry.outputPath = null;
-  entry.message = message ?? "Failed";
+  entry.message = message ?? null;
   thumbEl.dataset.settled = "1";
   thumbEl.classList.remove("checkerboard");
-  statusEl.textContent = entry.message;
+  const text = () => (message ? localizeError(message) : t("batch.failed"));
+  bindText(statusEl, () => {
+    statusEl.title = text();
+    return text();
+  });
   statusEl.className = "file-status error";
-  statusEl.title = entry.message;
   thumbEl.innerHTML = '<span class="file-thumb-error">!</span>';
 }
 
-function showEntryCancelled(entry, text) {
+function showEntryCancelled(entry, textKey) {
   const { thumbEl, statusEl } = entry.row;
   entry.status = "cancelled";
   thumbEl.dataset.settled = "1";
-  statusEl.textContent = text;
+  bindText(statusEl, () => t(textKey));
   statusEl.className = "file-status pending";
   // Keep the "before" picture, but stop implying it's still being worked on.
   for (const el of thumbEl.querySelectorAll(".file-thumb-overlay, .file-thumb-spinner")) el.remove();
@@ -2237,7 +2325,7 @@ function resetEntryForRetry(entry) {
   delete thumbEl.dataset.settled;
   thumbEl.classList.remove("checkerboard");
   thumbEl.innerHTML = '<span class="file-thumb-spinner"></span>';
-  statusEl.textContent = "Waiting…";
+  bindText(statusEl, () => t("batch.waiting"));
   statusEl.className = "file-status pending";
   statusEl.title = "";
   showBeforeThumb(thumbEl, entry.path);
@@ -2264,11 +2352,11 @@ async function runBatch(indices) {
     refreshBatchProgress();
   });
 
-  let notRunText = "Not processed";
+  let notRunKey = "batch.notProcessed";
   batchCancelBtn.disabled = false;
   batchCancelBtn.hidden = false;
   try {
-    setStatus("Removing backgrounds…");
+    setStatus("status.removingMany");
     const summary = await invoke("remove_background_batch", {
       inputPaths: indices.map((i) => entries[i].path),
       positions: indices,
@@ -2279,13 +2367,13 @@ async function runBatch(indices) {
       exportFormat,
       options,
     });
-    if (summary.cancelled) notRunText = "Cancelled";
-    setStatus(summary.cancelled ? "Batch cancelled." : "Batch complete.");
+    if (summary.cancelled) notRunKey = "batch.cancelled";
+    setStatus(summary.cancelled ? "status.batchCancelled" : "status.batchComplete");
   } finally {
     unlisten();
     batchCancelBtn.hidden = true;
     for (const i of indices) {
-      if (entries[i].status === "pending") showEntryCancelled(entries[i], notRunText);
+      if (entries[i].status === "pending") showEntryCancelled(entries[i], notRunKey);
     }
   }
 }
@@ -2298,7 +2386,7 @@ async function processBatch(paths) {
   batchFileList.innerHTML = "";
   batchProgressFill.style.width = "0%";
   batchProgressLabel.textContent = "";
-  batchSummaryEl.textContent = "";
+  bindText(batchSummaryEl, () => "");
   batchRetryBtn.hidden = true;
   batchZipBtn.hidden = true;
 
@@ -2306,7 +2394,7 @@ async function processBatch(paths) {
   batchResult.hidden = false;
 
   try {
-    setStatus("Preparing…");
+    setStatus("common.preparing");
     const expandedPaths = await invoke("expand_batch_paths", { paths });
     const entries = expandedPaths.map((path) => {
       const name = path.split(/[/\\]/).pop() ?? path;
@@ -2321,7 +2409,7 @@ async function processBatch(paths) {
     await runBatch(entries.map((_, i) => i));
     completed = true;
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
     updateBatchButtons();
@@ -2331,29 +2419,27 @@ async function processBatch(paths) {
 
 /** One summary toast once a batch run (or a retry) has settled. */
 function toastBatchOutcome() {
-  const { done, error, cancelled } = batchCounts();
-  const parts = [];
-  if (done > 0) parts.push(`${done} done`);
-  if (error > 0) parts.push(`${error} failed`);
-  if (cancelled > 0) parts.push(`${cancelled} not processed`);
+  const counts = batchCounts();
+  const { done, error, cancelled } = counts;
+  const parts = batchCountParts(counts);
   if (parts.length === 0) return;
 
   const clean = error === 0 && cancelled === 0;
-  const title = clean ? "Batch complete" : cancelled > 0 ? "Batch stopped" : "Batch finished with errors";
-  showToast(`${title} - ${parts.join(", ")}`, {
+  const title = t(clean ? "batch.complete" : cancelled > 0 ? "batch.stopped" : "batch.finishedWithErrors");
+  showToast(`${title} - ${parts.join(t("common.listSeparator"))}`, {
     kind: clean ? "success" : "warning",
-    actionLabel: done > 0 && lastBatchOutputDir ? "Show" : null,
+    actionLabel: done > 0 && lastBatchOutputDir ? t("common.show") : null,
     onAction: () => revealSavedFile(lastBatchOutputDir),
   });
 }
 
 batchCancelBtn.addEventListener("click", async () => {
   batchCancelBtn.disabled = true;
-  setStatus("Cancelling after the current image…");
+  setStatus("status.cancelling");
   try {
     await invoke("cancel_batch");
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   }
 });
 
@@ -2375,7 +2461,7 @@ batchRetryBtn.addEventListener("click", async () => {
     await runBatch(indices);
     completed = true;
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
     updateBatchButtons();
@@ -2393,17 +2479,17 @@ batchZipBtn.addEventListener("click", async () => {
     const sep = dir && dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
     const picked = await save({
       defaultPath: dir ? `${dir}${sep}unbagrnd-batch.zip` : "unbagrnd-batch.zip",
-      filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+      filters: [{ name: t("batch.zipFilter"), extensions: ["zip"] }],
     });
     if (!picked) return;
 
     setBusy(true);
-    setStatus("Creating ZIP…");
+    setStatus("status.creatingZip");
     const zipPath = await invoke("export_batch_zip", { files, zipPath: picked });
-    setStatus(`Saved ZIP to ${zipPath}`);
-    toastSaved("ZIP saved", zipPath);
+    setStatus("status.zipSavedTo", { path: zipPath });
+    toastSaved(t("status.zipSaved"), zipPath);
   } catch (err) {
-    setStatus(`Failed: ${err}`);
+    fail(err);
   } finally {
     setBusy(false);
     updateBatchButtons();
@@ -2475,8 +2561,7 @@ async function setupDragAndDrop() {
 async function pollResourceUsage() {
   try {
     const { cpuPercent, ramPercent } = await invoke("get_system_usage");
-    const pad = "    ";
-    resourceUsageEl.textContent = `CPU: ${Math.round(cpuPercent)}%${pad}|${pad}RAM: ${Math.round(ramPercent)}%`;
+    bindText(resourceUsageEl, () => t("app.resources", { cpu: Math.round(cpuPercent), ram: Math.round(ramPercent) }));
   } catch {
     // Non-critical; leave the last known reading in place.
   }
@@ -2496,11 +2581,13 @@ async function init() {
     })
     .catch(() => {});
 
+  // Load the text first so nothing below renders as a raw key. Settings can
+  // override the language; until they arrive, follow the system.
+  await loadCatalogs();
   activateTab("single");
   buildBatchSwatches();
-  populateSizeSelect(bgSizeSelect);
-  populateSizeSelect(batchSizeSelect);
-  refreshOutputDirDisplay();
+  applyLanguage("auto");
+  setStatus("common.ready");
   await setupDragAndDrop();
 
   pollResourceUsage();
@@ -2517,15 +2604,16 @@ async function init() {
     const [modelList, settings] = await Promise.all([invoke("list_models"), invoke("get_settings")]);
     models = modelList;
     selectedModelKey = settings.selectedModel;
+    applyLanguage(settings.language);
     applyTheme(settings.theme);
     themeSelect.value = settings.theme;
     exportFormat = settings.exportFormat;
     exportFormatSelect.value = settings.exportFormat;
     populateModelSelect();
     renderModelBar();
-    setStatus("Ready.");
+    setStatus("common.ready");
   } catch (err) {
-    setStatus(`Could not load models: ${err}`);
+    setStatusError("status.loadFailed", err);
   }
 }
 

@@ -35,6 +35,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_selected_model,
             commands::set_theme,
+            commands::set_language,
             commands::set_export_format,
             commands::download_model,
             commands::clear_model,

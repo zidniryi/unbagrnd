@@ -224,6 +224,11 @@ pub async fn set_theme(app: AppHandle, theme: String) -> Result<Settings, String
 }
 
 #[tauri::command]
+pub async fn set_language(app: AppHandle, language: String) -> Result<Settings, String> {
+    settings::set_language(&app, &language).await
+}
+
+#[tauri::command]
 pub async fn set_export_format(app: AppHandle, format: String) -> Result<Settings, String> {
     settings::set_export_format(&app, &format).await
 }

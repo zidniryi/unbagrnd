@@ -15,17 +15,17 @@
             <span class="brand-name"><span class="brand-name-initial">u</span>nbagrnd</span>
             <span class="brand-version" id="app-version"></span>
           </div>
-          <p class="brand-tagline">AI-powered background removal — 100% on your device.</p>
+          <p class="brand-tagline" data-i18n="app.tagline">AI-powered background removal — 100% on your device.</p>
         </div>
-        <button id="settings-btn" class="btn-icon" type="button" aria-label="Settings" title="Settings">⚙</button>
+        <button id="settings-btn" class="btn-icon" type="button" aria-label="Settings" data-i18n-aria-label="common.settings" title="Settings" data-i18n-title="common.settings">⚙</button>
       </header>
 
       <section class="model-bar">
         <div class="model-bar-row">
-          <label class="model-bar-label" for="model-select">Model</label>
+          <label class="model-bar-label" for="model-select" data-i18n="model.label">Model</label>
           <select id="model-select" class="model-select"></select>
           <span id="model-badge" class="model-badge"></span>
-          <button id="model-download-btn" class="btn btn-primary btn-sm" type="button" hidden>Download</button>
+          <button id="model-download-btn" class="btn btn-primary btn-sm" type="button" hidden data-i18n="common.download">Download</button>
         </div>
         <div id="model-download-progress" class="model-download-progress" hidden>
           <div class="progress-track">
@@ -36,9 +36,9 @@
         <p id="model-desc" class="model-desc"></p>
       </section>
 
-      <nav class="tabs" role="tablist" aria-label="Mode">
-        <button class="tab active" id="tab-single" role="tab" aria-selected="true" type="button">Single</button>
-        <button class="tab" id="tab-batch" role="tab" aria-selected="false" type="button">Batch</button>
+      <nav class="tabs" role="tablist" aria-label="Mode" data-i18n-aria-label="batch.modeLabel">
+        <button class="tab active" id="tab-single" role="tab" aria-selected="true" type="button" data-i18n="single.tab">Single</button>
+        <button class="tab" id="tab-batch" role="tab" aria-selected="false" type="button" data-i18n="batch.tab">Batch</button>
       </nav>
 
       <main>
@@ -46,19 +46,19 @@
           <div id="single-dropzone" class="dropzone">
             <div class="dropzone-inner">
               <span class="dropzone-icon" aria-hidden="true">⬆</span>
-              <p>Drag &amp; drop an image here</p>
-              <p class="dropzone-sub">or</p>
+              <p data-i18n="single.drop">Drag &amp; drop an image here</p>
+              <p class="dropzone-sub" data-i18n="single.or">or</p>
               <div class="dropzone-buttons">
-                <button id="single-pick-btn" class="btn btn-secondary" type="button">Choose an image…</button>
-                <button id="single-paste-btn" class="btn btn-secondary" type="button">Paste image</button>
+                <button id="single-pick-btn" class="btn btn-secondary" type="button" data-i18n="single.choose">Choose an image…</button>
+                <button id="single-paste-btn" class="btn btn-secondary" type="button" data-i18n="single.paste">Paste image</button>
               </div>
-              <p id="single-paste-hint" class="dropzone-hint">or press <kbd id="paste-shortcut">Ctrl+V</kbd> anywhere</p>
+              <p id="single-paste-hint" class="dropzone-hint" data-i18n="single.pasteHint">or press <kbd id="paste-shortcut" data-slot="shortcut">Ctrl+V</kbd> anywhere</p>
             </div>
           </div>
 
           <div id="single-loading" class="loading-panel" hidden>
             <div class="spinner"></div>
-            <p id="single-loading-text">Preparing…</p>
+            <p id="single-loading-text" data-i18n="common.preparing">Preparing…</p>
             <div class="single-loading-progress">
               <div class="progress-track">
                 <div id="single-progress-fill" class="progress-fill" style="width: 0%"></div>
@@ -69,40 +69,40 @@
 
           <div id="single-result" class="result" hidden>
             <div class="preview-toolbar">
-              <div class="bg-shadow-presets" id="preview-view-toggle" role="group" aria-label="Preview layout">
-                <button type="button" class="bg-shadow-preset active" data-view="split">Side by side</button>
-                <button type="button" class="bg-shadow-preset" data-view="compare">Compare</button>
+              <div class="bg-shadow-presets" id="preview-view-toggle" role="group" aria-label="Preview layout" data-i18n-aria-label="single.previewLayout">
+                <button type="button" class="bg-shadow-preset active" data-view="split" data-i18n="single.sideBySide">Side by side</button>
+                <button type="button" class="bg-shadow-preset" data-view="compare" data-i18n="single.compare">Compare</button>
               </div>
             </div>
             <div class="preview-grid" id="preview-grid">
               <figure class="preview">
-                <figcaption>Before</figcaption>
-                <div class="preview-frame"><img id="preview-before" alt="Original image" /></div>
+                <figcaption data-i18n="single.before">Before</figcaption>
+                <div class="preview-frame"><img id="preview-before" alt="Original image" data-i18n-alt="single.originalAlt" /></div>
               </figure>
               <figure class="preview">
-                <figcaption>After</figcaption>
-                <div class="preview-frame checkerboard"><img id="preview-after" alt="Background removed" /></div>
+                <figcaption data-i18n="single.after">After</figcaption>
+                <div class="preview-frame checkerboard"><img id="preview-after" alt="Background removed" data-i18n-alt="single.removedAlt" /></div>
               </figure>
             </div>
             <div class="compare" id="preview-compare" hidden>
               <div class="compare-frame checkerboard" id="compare-frame" style="--pos: 50%">
-                <img id="compare-after" alt="Background removed" draggable="false" />
-                <img id="compare-before" class="compare-before" alt="Original image" draggable="false" />
+                <img id="compare-after" alt="Background removed" data-i18n-alt="single.removedAlt" draggable="false" />
+                <img id="compare-before" class="compare-before" alt="Original image" data-i18n-alt="single.originalAlt" draggable="false" />
                 <div class="compare-divider" aria-hidden="true"><span class="compare-knob">⇔</span></div>
-                <span class="compare-label compare-label-before" aria-hidden="true">Before</span>
-                <span class="compare-label compare-label-after" aria-hidden="true">After</span>
-                <input type="range" id="compare-range" class="compare-range" min="0" max="100" step="0.1" value="50" aria-label="Before/after divider position" />
+                <span class="compare-label compare-label-before" aria-hidden="true" data-i18n="single.before">Before</span>
+                <span class="compare-label compare-label-after" aria-hidden="true" data-i18n="single.after">After</span>
+                <input type="range" id="compare-range" class="compare-range" min="0" max="100" step="0.1" value="50" aria-label="Before/after divider position" data-i18n-aria-label="single.dividerLabel" />
               </div>
             </div>
             <div class="result-actions">
               <span id="single-output-path" class="output-path"></span>
               <div class="result-buttons">
-                <button id="single-copy-btn" class="btn btn-secondary" type="button" title="Copy the cutout to the clipboard">Copy</button>
-                <button id="single-refine-btn" class="btn btn-secondary" type="button">Refine</button>
-                <button id="single-edit-bg-btn" class="btn btn-secondary" type="button">Edit background</button>
-                <button id="single-mask-btn" class="btn btn-secondary" type="button" title="Save the cutout's transparency as a black-and-white mask">Export mask</button>
-                <button id="single-reveal-btn" class="btn btn-secondary" type="button">Reveal in folder</button>
-                <button id="single-reset-btn" class="btn btn-secondary" type="button">Process another</button>
+                <button id="single-copy-btn" class="btn btn-secondary" type="button" title="Copy the cutout to the clipboard" data-i18n-title="single.copyTitle" data-i18n="common.copy">Copy</button>
+                <button id="single-refine-btn" class="btn btn-secondary" type="button" data-i18n="single.refine">Refine</button>
+                <button id="single-edit-bg-btn" class="btn btn-secondary" type="button" data-i18n="single.editBackground">Edit background</button>
+                <button id="single-mask-btn" class="btn btn-secondary" type="button" title="Save the cutout's transparency as a black-and-white mask" data-i18n-title="single.maskTitle" data-i18n="single.exportMask">Export mask</button>
+                <button id="single-reveal-btn" class="btn btn-secondary" type="button" data-i18n="single.reveal">Reveal in folder</button>
+                <button id="single-reset-btn" class="btn btn-secondary" type="button" data-i18n="single.another">Process another</button>
               </div>
             </div>
           </div>
@@ -110,47 +110,47 @@
 
         <section id="panel-batch" class="panel" role="tabpanel" aria-labelledby="tab-batch" hidden>
           <details id="batch-options" class="batch-options">
-            <summary>Batch options</summary>
+            <summary data-i18n="batch.options">Batch options</summary>
             <div class="batch-options-body">
               <div class="swatch-group">
-                <span class="swatch-group-label">Background for every image</span>
+                <span class="swatch-group-label" data-i18n="batch.backgroundAll">Background for every image</span>
                 <div class="swatch-row" id="batch-swatches"></div>
               </div>
 
               <label class="bg-shadow-toggle">
                 <input type="checkbox" id="batch-shadow-enable" />
-                Add a drop shadow
+                <span data-i18n="batch.addShadow">Add a drop shadow</span>
               </label>
               <div id="batch-shadow-controls" class="bg-shadow-controls" hidden>
                 <div class="bg-shadow-presets" id="batch-shadow-presets">
-                  <button type="button" class="bg-shadow-preset active" data-preset="natural">Natural</button>
-                  <button type="button" class="bg-shadow-preset" data-preset="overhead">Overhead</button>
-                  <button type="button" class="bg-shadow-preset" data-preset="left">Left</button>
-                  <button type="button" class="bg-shadow-preset" data-preset="right">Right</button>
+                  <button type="button" class="bg-shadow-preset active" data-preset="natural" data-i18n="bg.natural">Natural</button>
+                  <button type="button" class="bg-shadow-preset" data-preset="overhead" data-i18n="bg.overhead">Overhead</button>
+                  <button type="button" class="bg-shadow-preset" data-preset="left" data-i18n="bg.left">Left</button>
+                  <button type="button" class="bg-shadow-preset" data-preset="right" data-i18n="bg.right">Right</button>
                 </div>
                 <label class="bg-shadow-opacity">
-                  Opacity
+                  <span data-i18n="common.opacity">Opacity</span>
                   <input type="range" id="batch-shadow-opacity" min="0" max="100" value="50" />
                   <span id="batch-shadow-opacity-label">50%</span>
                 </label>
               </div>
 
               <div class="swatch-group">
-                <span class="swatch-group-label">Size</span>
+                <span class="swatch-group-label" data-i18n="batch.size">Size</span>
                 <select id="batch-size-select" class="size-select"></select>
               </div>
               <label class="bg-shadow-opacity" id="batch-padding-row" hidden>
-                Padding
+                <span data-i18n="common.padding">Padding</span>
                 <input type="range" id="batch-padding" min="0" max="50" value="0" />
                 <span id="batch-padding-label">0%</span>
               </label>
 
               <label class="batch-name-field">
-                <span class="swatch-group-label">File name</span>
+                <span class="swatch-group-label" data-i18n="batch.fileName">File name</span>
                 <input type="text" id="batch-name-template" placeholder="{name}-nobg" spellcheck="false" autocomplete="off" />
               </label>
-              <p class="bg-editor-hint">
-                <code>{name}</code> is the original file name and <code>{index}</code>
+              <p class="bg-editor-hint" data-i18n="batch.nameHint">
+                <code data-slot="nameCode">{name}</code> is the original file name and <code data-slot="indexCode">{index}</code>
                 its position in the batch. Leave empty for the default.
               </p>
             </div>
@@ -159,11 +159,11 @@
           <div id="batch-dropzone" class="dropzone">
             <div class="dropzone-inner">
               <span class="dropzone-icon" aria-hidden="true">⬆</span>
-              <p>Drag &amp; drop images or a folder here</p>
-              <p class="dropzone-sub">or</p>
+              <p data-i18n="batch.drop">Drag &amp; drop images or a folder here</p>
+              <p class="dropzone-sub" data-i18n="single.or">or</p>
               <div class="dropzone-buttons">
-                <button id="batch-pick-files-btn" class="btn btn-secondary" type="button">Choose images…</button>
-                <button id="batch-pick-folder-btn" class="btn btn-secondary" type="button">Choose a folder…</button>
+                <button id="batch-pick-files-btn" class="btn btn-secondary" type="button" data-i18n="batch.chooseFiles">Choose images…</button>
+                <button id="batch-pick-folder-btn" class="btn btn-secondary" type="button" data-i18n="batch.chooseFolder">Choose a folder…</button>
               </div>
             </div>
           </div>
@@ -179,11 +179,11 @@
             <div class="result-actions">
               <span id="batch-summary" class="output-path"></span>
               <div class="result-buttons batch-buttons">
-                <button id="batch-cancel-btn" class="btn btn-secondary" type="button" data-keep-enabled hidden>Cancel</button>
+                <button id="batch-cancel-btn" class="btn btn-secondary" type="button" data-keep-enabled hidden data-i18n="common.cancel">Cancel</button>
                 <button id="batch-retry-btn" class="btn btn-secondary" type="button" hidden>Retry failed</button>
-                <button id="batch-zip-btn" class="btn btn-secondary" type="button" hidden>Export ZIP…</button>
-                <button id="batch-reveal-btn" class="btn btn-secondary" type="button">Reveal output folder</button>
-                <button id="batch-reset-btn" class="btn btn-secondary" type="button">Process another batch</button>
+                <button id="batch-zip-btn" class="btn btn-secondary" type="button" hidden data-i18n="batch.exportZip">Export ZIP…</button>
+                <button id="batch-reveal-btn" class="btn btn-secondary" type="button" data-i18n="batch.revealFolder">Reveal output folder</button>
+                <button id="batch-reset-btn" class="btn btn-secondary" type="button" data-i18n="batch.another">Process another batch</button>
               </div>
             </div>
           </div>
@@ -191,16 +191,16 @@
       </main>
 
       <section class="output-settings">
-        <label class="output-settings-label" for="output-dir-display">Save to</label>
+        <label class="output-settings-label" for="output-dir-display" data-i18n="output.saveTo">Save to</label>
         <div class="output-settings-row">
-          <span id="output-dir-display" class="output-dir-display">Same folder as the original image</span>
-          <button id="choose-output-dir-btn" class="btn btn-link" type="button">Change…</button>
-          <button id="clear-output-dir-btn" class="btn btn-link" type="button" hidden>Reset to default</button>
+          <span id="output-dir-display" class="output-dir-display" data-i18n="output.sameFolder">Same folder as the original image</span>
+          <button id="choose-output-dir-btn" class="btn btn-link" type="button" data-i18n="output.change">Change…</button>
+          <button id="clear-output-dir-btn" class="btn btn-link" type="button" hidden data-i18n="output.resetDefault">Reset to default</button>
         </div>
       </section>
 
       <footer class="app-footer">
-        <span id="status-line">Ready.</span>
+        <span id="status-line" data-i18n="common.ready">Ready.</span>
         <span id="resource-usage" class="resource-usage"></span>
       </footer>
     </div>
@@ -208,14 +208,14 @@
     <div id="refine-editor-overlay" class="bg-editor-overlay" hidden>
       <div class="bg-editor">
         <div class="bg-editor-topbar">
-          <button id="refine-done-btn" class="btn btn-secondary" type="button">Done</button>
+          <button id="refine-done-btn" class="btn btn-secondary" type="button" data-i18n="common.done">Done</button>
           <div class="bg-editor-topbar-center">
-            <button id="refine-undo-btn" class="btn-icon" type="button" title="Undo" disabled>↶</button>
-            <button id="refine-redo-btn" class="btn-icon" type="button" title="Redo" disabled>↷</button>
+            <button id="refine-undo-btn" class="btn-icon" type="button" title="Undo" data-i18n-title="refine.undo" disabled>↶</button>
+            <button id="refine-redo-btn" class="btn-icon" type="button" title="Redo" data-i18n-title="refine.redo" disabled>↷</button>
           </div>
           <div class="bg-editor-topbar-right">
-            <button id="refine-mask-btn" class="btn btn-secondary" type="button" title="Save the cutout's transparency as a black-and-white mask"><span class="label-full">Download mask</span><span class="label-short">Mask</span></button>
-            <button id="refine-download-btn" class="btn btn-primary" type="button">Download</button>
+            <button id="refine-mask-btn" class="btn btn-secondary" type="button" title="Save the cutout's transparency as a black-and-white mask" data-i18n-title="single.maskTitle"><span class="label-full" data-i18n="refine.downloadMask">Download mask</span><span class="label-short" data-i18n="refine.mask">Mask</span></button>
+            <button id="refine-download-btn" class="btn btn-primary" type="button" data-i18n="common.download">Download</button>
           </div>
         </div>
         <div class="bg-editor-body">
@@ -228,20 +228,20 @@
             </div>
           </div>
           <aside class="bg-editor-sidebar">
-            <h3>Refine</h3>
+            <h3 data-i18n="refine.title">Refine</h3>
             <div class="swatch-group">
-              <span class="swatch-group-label">Mode</span>
+              <span class="swatch-group-label" data-i18n="refine.mode">Mode</span>
               <div class="refine-mode-row" id="refine-mode-row">
-                <button type="button" class="bg-shadow-preset active" data-mode="erase">Erase</button>
-                <button type="button" class="bg-shadow-preset" data-mode="restore">Restore</button>
+                <button type="button" class="bg-shadow-preset active" data-mode="erase" data-i18n="refine.erase">Erase</button>
+                <button type="button" class="bg-shadow-preset" data-mode="restore" data-i18n="refine.restore">Restore</button>
               </div>
             </div>
-            <p class="bg-editor-hint" id="refine-mode-hint">
+            <p class="bg-editor-hint" id="refine-mode-hint" data-i18n="refine.eraseHint">
               Paint over parts of the subject you want to remove.
             </p>
 
             <label class="bg-shadow-opacity">
-              Brush size
+              <span data-i18n="refine.brushSize">Brush size</span>
               <input type="range" id="refine-brush-size" min="1" max="40" value="10" />
               <span id="refine-brush-size-label">10%</span>
             </label>
@@ -249,50 +249,50 @@
             <div class="bg-editor-divider"></div>
 
             <div class="swatch-group" id="refine-restore-to-group" hidden>
-              <span class="swatch-group-label">Restore to</span>
+              <span class="swatch-group-label" data-i18n="refine.restoreTo">Restore to</span>
               <div class="refine-restore-row" id="refine-restore-row">
                 <button type="button" class="refine-restore-btn active" data-restore-to="original">
                   <img id="refine-restore-original-thumb" alt="" />
-                  <span>Original</span>
+                  <span data-i18n="refine.original">Original</span>
                 </button>
                 <button type="button" class="refine-restore-btn" data-restore-to="start">
                   <img id="refine-restore-start-thumb" alt="" />
-                  <span>Start</span>
+                  <span data-i18n="refine.start">Start</span>
                 </button>
               </div>
               <div class="bg-editor-divider"></div>
             </div>
 
             <div class="refine-actions">
-              <button id="refine-clear-btn" class="btn btn-link" type="button">Clear</button>
-              <button id="refine-apply-btn" class="btn btn-secondary" type="button">Apply</button>
+              <button id="refine-clear-btn" class="btn btn-link" type="button" data-i18n="common.clear">Clear</button>
+              <button id="refine-apply-btn" class="btn btn-secondary" type="button" data-i18n="common.apply">Apply</button>
             </div>
 
             <div class="bg-editor-divider"></div>
 
-            <h3>Edge</h3>
-            <p class="bg-editor-hint" id="edge-hint">
+            <h3 data-i18n="refine.edge">Edge</h3>
+            <p class="bg-editor-hint" id="edge-hint" data-i18n="refine.edgeHint">
               Clean up the outline — handy for hair and fur. Shift
               shrinks (−) or grows (+) the subject.
             </p>
             <label class="bg-shadow-opacity edge-slider">
-              Shift
+              <span data-i18n="refine.shift">Shift</span>
               <input type="range" id="edge-shift" min="-20" max="20" value="0" />
               <span id="edge-shift-label">0.0%</span>
             </label>
             <label class="bg-shadow-opacity edge-slider">
-              Smooth
+              <span data-i18n="refine.smooth">Smooth</span>
               <input type="range" id="edge-smooth" min="0" max="10" value="0" />
               <span id="edge-smooth-label">0.0%</span>
             </label>
             <label class="bg-shadow-opacity edge-slider">
-              Feather
+              <span data-i18n="refine.feather">Feather</span>
               <input type="range" id="edge-feather" min="0" max="20" value="0" />
               <span id="edge-feather-label">0.0%</span>
             </label>
             <div class="refine-actions">
-              <button id="edge-reset-btn" class="btn btn-link" type="button" disabled>Reset</button>
-              <button id="edge-apply-btn" class="btn btn-secondary" type="button" disabled>Apply edge</button>
+              <button id="edge-reset-btn" class="btn btn-link" type="button" disabled data-i18n="common.reset">Reset</button>
+              <button id="edge-apply-btn" class="btn btn-secondary" type="button" disabled data-i18n="refine.applyEdge">Apply edge</button>
             </div>
           </aside>
         </div>
@@ -302,58 +302,58 @@
     <div id="background-editor-overlay" class="bg-editor-overlay" hidden>
       <div class="bg-editor">
         <div class="bg-editor-topbar">
-          <button id="bg-editor-done-btn" class="btn btn-secondary" type="button">Done</button>
+          <button id="bg-editor-done-btn" class="btn btn-secondary" type="button" data-i18n="common.done">Done</button>
           <div class="bg-editor-topbar-right">
-            <button id="bg-editor-copy-btn" class="btn btn-secondary" type="button" title="Copy the result to the clipboard">Copy</button>
-            <button id="bg-editor-download-btn" class="btn btn-primary" type="button">Download</button>
+            <button id="bg-editor-copy-btn" class="btn btn-secondary" type="button" title="Copy the result to the clipboard" data-i18n-title="bg.copyTitle" data-i18n="common.copy">Copy</button>
+            <button id="bg-editor-download-btn" class="btn btn-primary" type="button" data-i18n="common.download">Download</button>
           </div>
         </div>
         <div class="bg-editor-body">
           <div class="bg-editor-canvas-wrap">
             <div class="bg-editor-canvas checkerboard">
-              <img id="bg-editor-preview" alt="Background preview" />
+              <img id="bg-editor-preview" alt="Background preview" data-i18n-alt="bg.previewAlt" />
               <div id="bg-editor-loading" class="bg-editor-loading" hidden>
                 <span class="spinner"></span>
               </div>
             </div>
           </div>
           <aside class="bg-editor-sidebar">
-            <h3>Background</h3>
+            <h3 data-i18n="common.background">Background</h3>
             <div class="swatch-group">
-              <span class="swatch-group-label">Basic colors</span>
+              <span class="swatch-group-label" data-i18n="bg.basicColors">Basic colors</span>
               <div class="swatch-row" id="bg-swatches-basic"></div>
             </div>
             <div class="swatch-group">
-              <span class="swatch-group-label">Pastels</span>
+              <span class="swatch-group-label" data-i18n="bg.pastels">Pastels</span>
               <div class="swatch-row" id="bg-swatches-pastel"></div>
             </div>
             <div class="swatch-group">
-              <span class="swatch-group-label">Neutrals</span>
+              <span class="swatch-group-label" data-i18n="bg.neutrals">Neutrals</span>
               <div class="swatch-row" id="bg-swatches-neutral"></div>
             </div>
             <div class="swatch-group" id="bg-swatches-image-group" hidden>
-              <span class="swatch-group-label">From your image</span>
+              <span class="swatch-group-label" data-i18n="bg.fromImage">From your image</span>
               <div class="swatch-row" id="bg-swatches-image"></div>
             </div>
             <div class="swatch-group">
-              <span class="swatch-group-label">ID photo</span>
+              <span class="swatch-group-label" data-i18n="bg.idPhoto">ID photo</span>
               <div class="swatch-row" id="bg-swatches-id"></div>
             </div>
             <div class="swatch-group">
-              <span class="swatch-group-label">Gradients</span>
+              <span class="swatch-group-label" data-i18n="bg.gradients">Gradients</span>
               <div class="swatch-row" id="bg-swatches-gradient"></div>
             </div>
             <div id="bg-gradient-controls" class="bg-gradient-controls" hidden>
               <label class="bg-gradient-color">
-                From
+                <span data-i18n="bg.from">From</span>
                 <input type="color" id="bg-gradient-from" />
               </label>
               <label class="bg-gradient-color">
-                To
+                <span data-i18n="bg.to">To</span>
                 <input type="color" id="bg-gradient-to" />
               </label>
               <label class="bg-shadow-opacity">
-                Angle
+                <span data-i18n="common.angle">Angle</span>
                 <input type="range" id="bg-gradient-angle" min="0" max="359" value="180" />
                 <span id="bg-gradient-angle-label">180°</span>
               </label>
@@ -361,53 +361,53 @@
 
             <div class="bg-editor-divider"></div>
 
-            <h3>Size &amp; crop</h3>
+            <h3 data-i18n="bg.sizeCrop">Size &amp; crop</h3>
             <div class="swatch-group">
-              <span class="swatch-group-label">Output size</span>
+              <span class="swatch-group-label" data-i18n="bg.outputSize">Output size</span>
               <select id="bg-size-select" class="size-select"></select>
             </div>
             <p class="bg-editor-hint" id="bg-size-hint"></p>
             <label class="bg-shadow-toggle">
               <input type="checkbox" id="bg-crop-enable" />
-              Crop to subject
+              <span data-i18n="bg.cropToSubject">Crop to subject</span>
             </label>
             <label class="bg-shadow-opacity">
-              Padding
+              <span data-i18n="common.padding">Padding</span>
               <input type="range" id="bg-padding" min="0" max="50" value="0" />
               <span id="bg-padding-label">0%</span>
             </label>
 
             <div class="bg-editor-divider"></div>
 
-            <h3>Shadow</h3>
-            <p class="bg-editor-hint">
+            <h3 data-i18n="bg.shadow">Shadow</h3>
+            <p class="bg-editor-hint" data-i18n="bg.shadowHint">
               Adds a soft drop shadow beneath your subject, computed
               on-device from its outline — no AI, no network.
             </p>
             <label class="bg-shadow-toggle">
               <input type="checkbox" id="bg-shadow-enable" />
-              Enable drop shadow
+              <span data-i18n="bg.enableShadow">Enable drop shadow</span>
             </label>
             <div id="bg-shadow-controls" class="bg-shadow-controls" hidden>
               <div class="bg-shadow-presets" id="bg-shadow-presets">
-                <button type="button" class="bg-shadow-preset active" data-preset="natural">Natural</button>
-                <button type="button" class="bg-shadow-preset" data-preset="overhead">Overhead</button>
-                <button type="button" class="bg-shadow-preset" data-preset="left">Left</button>
-                <button type="button" class="bg-shadow-preset" data-preset="right">Right</button>
-                <button type="button" class="bg-shadow-preset" data-preset="custom">Custom</button>
+                <button type="button" class="bg-shadow-preset active" data-preset="natural" data-i18n="bg.natural">Natural</button>
+                <button type="button" class="bg-shadow-preset" data-preset="overhead" data-i18n="bg.overhead">Overhead</button>
+                <button type="button" class="bg-shadow-preset" data-preset="left" data-i18n="bg.left">Left</button>
+                <button type="button" class="bg-shadow-preset" data-preset="right" data-i18n="bg.right">Right</button>
+                <button type="button" class="bg-shadow-preset" data-preset="custom" data-i18n="bg.custom">Custom</button>
               </div>
               <div id="bg-shadow-custom-controls" class="bg-shadow-custom" hidden>
                 <label>
-                  Angle
+                  <span data-i18n="common.angle">Angle</span>
                   <input type="range" id="bg-shadow-angle" min="0" max="359" value="0" />
                 </label>
                 <label>
-                  Distance
+                  <span data-i18n="bg.distance">Distance</span>
                   <input type="range" id="bg-shadow-distance" min="0" max="30" value="8" />
                 </label>
               </div>
               <label class="bg-shadow-opacity">
-                Opacity
+                <span data-i18n="common.opacity">Opacity</span>
                 <input type="range" id="bg-shadow-opacity" min="0" max="100" value="50" />
                 <span id="bg-shadow-opacity-label">50%</span>
               </label>
@@ -420,42 +420,48 @@
     <div id="settings-overlay" class="settings-overlay" hidden>
       <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="settings-header">
-          <h2 id="settings-title">Settings</h2>
-          <button id="settings-close-btn" class="btn-icon" type="button" aria-label="Close settings">✕</button>
+          <h2 id="settings-title" data-i18n="common.settings">Settings</h2>
+          <button id="settings-close-btn" class="btn-icon" type="button" aria-label="Close settings" data-i18n-aria-label="settings.close">✕</button>
         </div>
         <div class="settings-body">
           <section class="settings-section">
-            <h3>Appearance</h3>
+            <h3 data-i18n="settings.appearance">Appearance</h3>
             <div class="settings-row">
-              <span>Theme</span>
+              <span data-i18n="settings.theme">Theme</span>
               <select id="theme-select">
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
+                <option value="system" data-i18n="settings.themeSystem">System</option>
+                <option value="light" data-i18n="settings.themeLight">Light</option>
+                <option value="dark" data-i18n="settings.themeDark">Dark</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <span data-i18n="settings.language">Language</span>
+              <select id="language-select">
+                <option value="auto" data-i18n="settings.languageAuto">Auto</option>
               </select>
             </div>
           </section>
 
           <section class="settings-section">
-            <h3>Export</h3>
+            <h3 data-i18n="settings.export">Export</h3>
             <div class="settings-row">
-              <span>Save output as</span>
+              <span data-i18n="settings.saveAs">Save output as</span>
               <select id="export-format-select">
                 <option value="png">PNG</option>
                 <option value="webp">WebP</option>
                 <option value="svg">SVG</option>
               </select>
             </div>
-            <p class="settings-hint">
+            <p class="settings-hint" data-i18n="settings.formatHint">
               WebP is a smaller lossless file with the same transparency as
               PNG. SVG wraps the result as a scalable, vector-embedded image.
             </p>
           </section>
 
           <section class="settings-section">
-            <h3>Models</h3>
+            <h3 data-i18n="settings.models">Models</h3>
             <ul id="settings-model-list" class="settings-model-list"></ul>
-            <button id="clear-all-models-btn" class="btn btn-link" type="button">Clear all cached models</button>
+            <button id="clear-all-models-btn" class="btn btn-link" type="button" data-i18n="settings.clearAll">Clear all cached models</button>
           </section>
         </div>
       </div>
