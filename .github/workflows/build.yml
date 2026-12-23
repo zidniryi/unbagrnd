@@ -46,8 +46,10 @@ jobs:
           node-version: 20
           cache: "npm"
 
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      # Pinned: with rustc 1.100 the `ort-sys` build script fails on Windows
+      # while copying its DLLs. Unpin once a newer `ort` builds cleanly.
+      - name: install Rust
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 
@@ -132,8 +134,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
-      - name: install Rust stable with Android targets
-        uses: dtolnay/rust-toolchain@stable
+      - name: install Rust with Android targets
+        uses: dtolnay/rust-toolchain@1.99.1
         with:
           # aarch64 only - matches the --target aarch64 build below. `ort`'s
           # prebuilt ONNX Runtime binaries don't cover armv7-linux-androideabi
