@@ -1,0 +1,4 @@
+# Google Play requires native libraries to support 16 KB memory pages. NDK r27
+# (the version CI uses) still links with 4 KB alignment unless told otherwise.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
