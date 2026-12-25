@@ -36,6 +36,20 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // Real AdMob IDs only in release builds. Debug builds, and release builds
+    // made with UNBAGRND_TEST_ADS=1, use Google's public test IDs: tapping
+    // your own live ads gets an AdMob account suspended.
+    val testAdIds = mapOf(
+        "admob_app_id" to "ca-app-pub-3940256099942544~3347511713",
+        "admob_banner_id" to "ca-app-pub-3940256099942544/9214589741",
+        "admob_interstitial_id" to "ca-app-pub-3940256099942544/1033173712",
+    )
+    val liveAdIds = mapOf(
+        "admob_app_id" to "ca-app-pub-2198439456020019~8880766136",
+        "admob_banner_id" to "ca-app-pub-2198439456020019/8564383001",
+        "admob_interstitial_id" to "ca-app-pub-2198439456020019/8696244945",
+    )
+    val releaseAdIds = if (System.getenv("UNBAGRND_TEST_ADS") == "1") testAdIds else liveAdIds
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
@@ -49,6 +63,7 @@ android {
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
+            testAdIds.forEach { (name, id) -> resValue("string", name, id) }
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
@@ -59,6 +74,7 @@ android {
             }
         }
         getByName("release") {
+            releaseAdIds.forEach { (name, id) -> resValue("string", name, id) }
             isMinifyEnabled = true
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
@@ -83,6 +99,9 @@ rust {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-ads:24.9.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.2.0")
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

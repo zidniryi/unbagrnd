@@ -17,18 +17,18 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Base64
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.io.IOException
 
 @InvokeArg
 class SaveToGalleryArgs {
-  lateinit var bytesBase64: String
+  lateinit var sourcePath: String
   lateinit var displayName: String
   lateinit var mimeType: String
 }
@@ -67,10 +67,11 @@ class GalleryPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     try {
-      val bytes = Base64.decode(args.bytesBase64, Base64.DEFAULT)
+      // Streamed from disk: a large export (an upscaled photo, say) is too
+      // big to hand over the plugin bridge as a string.
       val stream = resolver.openOutputStream(uri)
         ?: throw IOException("could not open the gallery entry for writing")
-      stream.use { it.write(bytes) }
+      stream.use { out -> File(args.sourcePath).inputStream().use { it.copyTo(out) } }
 
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         values.clear()

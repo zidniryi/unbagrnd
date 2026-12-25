@@ -1,5 +1,6 @@
 #[cfg(target_os = "android")]
 mod android_gallery;
+mod android_play;
 mod background;
 mod clipboard;
 mod commands;
@@ -13,6 +14,7 @@ mod system_usage;
 use commands::{BatchCancelState, LastResultState};
 use system_usage::SystemUsageState;
 use unbagrnd_core::bg_remove::InferenceState;
+use unbagrnd_core::upscale::UpscaleState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -23,10 +25,14 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init());
     #[cfg(target_os = "android")]
     {
-        builder = builder.plugin(android_gallery::init());
+        builder = builder
+            .plugin(android_gallery::init())
+            .plugin(android_play::ads())
+            .plugin(android_play::update());
     }
     builder
         .manage(InferenceState::new())
+        .manage(UpscaleState::default())
         .manage(SystemUsageState::new())
         .manage(LastResultState::new())
         .manage(BatchCancelState::new())
@@ -58,10 +64,16 @@ pub fn run() {
             commands::preview_edges,
             commands::apply_edges,
             commands::export_mask,
+            commands::upscale_result,
             commands::cancel_batch,
             commands::export_batch_zip,
             commands::reveal_last_export_in_gallery,
             system_usage::get_system_usage,
+            android_play::start_ads,
+            android_play::ad_break,
+            android_play::ad_privacy_required,
+            android_play::ad_privacy_options,
+            android_play::check_play_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -74,10 +74,13 @@ jobs:
           releaseBody: |
             See the assets below to download and install unbagrnd for your platform.
 
-            unbagrnd removes image backgrounds entirely on-device: no cloud API,
-            no account, and no telemetry. Pick from several background-removal
+            unbagrnd removes image backgrounds entirely on-device: no cloud API
+            and no account. Pick from several background-removal
             models in Settings; each one downloads once on first use (starting
             at ~43 MB for the default) and is cached locally after that.
+
+            The desktop app checks GitHub for newer releases. The Android app
+            shows ads (see https://zidniryi.my.id/unbagrnd/privacy-policy/).
 
             Android: see the `.apk`/`.aab` assets below - release-signed, so
             it upgrades in-place over any previous version (see the README

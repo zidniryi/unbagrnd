@@ -5891,7 +5891,7 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -5911,7 +5911,7 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd-api"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5939,7 +5939,7 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "futures-util",
  "hex",
