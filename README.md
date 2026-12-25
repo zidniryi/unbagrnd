@@ -51,6 +51,8 @@ no internet after a one-time setup step.
   on Android and 80 MP on desktop, so it suits small or low-resolution photos.
 - **Export the mask.** Save the cutout's alpha channel as a black-and-white
   matte, for use as a layer mask in design tools.
+- **Keyboard shortcuts (desktop).** Open, copy, save, undo/redo, brush size
+  and more. Press ? (or the ⌨ button) to see them all.
 - **Paste and copy.** Press ⌘V / Ctrl+V (or click "Paste image") to process
   a screenshot or copied image straight from the clipboard, and copy the
   cutout — or the finished, edited image — back to it, transparency intact.

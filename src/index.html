@@ -17,6 +17,7 @@
           </div>
           <p class="brand-tagline" data-i18n="app.tagline">AI-powered background removal — 100% on your device.</p>
         </div>
+        <button id="shortcuts-btn" class="btn-icon" type="button" aria-label="Keyboard shortcuts" data-i18n-aria-label="shortcuts.title" title="Keyboard shortcuts (?)" data-i18n-title="shortcuts.buttonTitle">⌨</button>
         <button id="settings-btn" class="btn-icon" type="button" aria-label="Settings" data-i18n-aria-label="common.settings" title="Settings" data-i18n-title="common.settings">⚙</button>
       </header>
 
@@ -485,6 +486,18 @@
             <ul id="settings-model-list" class="settings-model-list"></ul>
             <button id="clear-all-models-btn" class="btn btn-link" type="button" data-i18n="settings.clearAll">Clear all cached models</button>
           </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="shortcuts-overlay" class="settings-overlay" hidden>
+      <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+        <div class="settings-header">
+          <h2 id="shortcuts-title" data-i18n="shortcuts.title">Keyboard shortcuts</h2>
+          <button id="shortcuts-close-btn" class="btn-icon" type="button" aria-label="Close" data-i18n-aria-label="common.dismiss">✕</button>
+        </div>
+        <div class="settings-body">
+          <dl id="shortcuts-list" class="shortcuts-list"></dl>
         </div>
       </div>
     </div>

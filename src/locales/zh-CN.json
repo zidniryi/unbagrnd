@@ -316,5 +316,25 @@
     "original": "原始照片",
     "scaleLabel": "放大倍数",
     "run": "放大"
+  },
+  "shortcuts": {
+    "title": "键盘快捷键",
+    "buttonTitle": "键盘快捷键 (?)",
+    "open": "打开图片",
+    "openFolder": "打开文件夹（批量）",
+    "paste": "粘贴图片",
+    "copy": "复制结果",
+    "save": "在编辑器中下载，或显示已保存的文件",
+    "another": "处理下一张",
+    "tabs": "单张 / 批量",
+    "refine": "精修抠图",
+    "background": "编辑背景",
+    "brushMode": "精修时：擦除 / 恢复",
+    "brushSize": "精修时：缩小 / 放大画笔",
+    "undo": "撤销",
+    "redo": "重做",
+    "close": "关闭编辑器或对话框",
+    "settings": "设置",
+    "help": "显示此列表"
   }
 }

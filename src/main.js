@@ -1,4 +1,5 @@
 import { findUpdate } from "./update.js";
+import { matchShortcut, shortcutList } from "./shortcuts.js";
 // This project has no bundler (see README / tauri.conf.json `app.withGlobalTauri`),
 // so the Tauri JS APIs are read off the `window.__TAURI__` global injected at
 // runtime rather than imported as ES modules (bare specifiers like
@@ -1094,6 +1095,9 @@ async function processSingle(path) {
     compareFrame.style.setProperty("--pos", "50%");
     sessionOriginalDataUrl = result.beforeDataUrl;
     sessionStartDataUrl = result.afterDataUrl;
+    // The backend starts a new undo history with each processed image.
+    refineUndoDepth = 0;
+    refineRedoDepth = 0;
     singleOutputPathEl.textContent = result.outputPath;
     lastSingleOutputPath = result.outputPath;
 
@@ -2045,18 +2049,6 @@ refineRedoBtn.addEventListener("click", async () => {
   }
 });
 
-// Ctrl+Z / ⌘Z undoes, Ctrl+Shift+Z / ⌘⇧Z or Ctrl+Y redoes, while refining.
-document.addEventListener("keydown", (event) => {
-  if (refineOverlay.hidden || event.altKey || !(IS_MAC ? event.metaKey : event.ctrlKey)) return;
-  const key = event.key.toLowerCase();
-  let button = null;
-  if (key === "z") button = event.shiftKey ? refineRedoBtn : refineUndoBtn;
-  else if (key === "y" && !IS_MAC) button = refineRedoBtn;
-  if (!button) return;
-  event.preventDefault();
-  button.click(); // a disabled button ignores this
-});
-
 refineDoneBtn.addEventListener("click", async () => {
   if (!(await commitRefineEdits())) return;
   refineOverlay.hidden = true;
@@ -2085,8 +2077,6 @@ singleRefineBtn.addEventListener("click", async () => {
   refineStrokes = [];
   refineStrokesUndone = [];
   refineCurrentStroke = null;
-  refineUndoDepth = 0;
-  refineRedoDepth = 0;
   resetEdgeValues();
 
   refineBrushSizeInput.value = "10";
@@ -2601,16 +2591,16 @@ function parentDir(path) {
 // Drag & drop (real filesystem paths, via the Tauri webview)
 // ---------------------------------------------------------------------
 
-function setupDropzone(el, onPaths) {
+function setupDropzone(panel, el, onPaths) {
   const highlight = (on) => el.classList.toggle("drag-over", on);
-  return { el, onPaths, highlight };
+  return { panel, el, onPaths, highlight };
 }
 
 const dropzones = [
-  setupDropzone(singleDropzone, async (paths) => {
+  setupDropzone(panelSingle, singleDropzone, async (paths) => {
     if (paths.length > 0) await processSingle(paths[0]);
   }),
-  setupDropzone(batchDropzone, async (paths) => {
+  setupDropzone(panelBatch, batchDropzone, async (paths) => {
     if (paths.length > 0) await processBatch(paths);
   }),
 ];
@@ -2619,14 +2609,10 @@ function activeDropzone() {
   // Only one mode is visible at a time, so route the native file drop to that
   // mode directly. Native backends do not report positions in consistent
   // coordinate units (notably Cocoa points on macOS), making hit-testing here
-  // unreliable on Retina displays.
-  // Modes are switched by hiding the whole tab panel, not the dropzone itself,
-  // so both the zone and its panel have to be visible.
-  return (
-    dropzones.find(
-      (zone) => !zone.el.hidden && !zone.el.closest('[role="tabpanel"]').hidden,
-    ) ?? null
-  );
+  // unreliable on Retina displays. A drop also replaces a finished result, but
+  // not while a dialog or editor is on top.
+  if (topOverlay()) return null;
+  return dropzones.find((zone) => !zone.panel.hidden) ?? null;
 }
 
 async function setupDragAndDrop() {
@@ -2664,6 +2650,133 @@ async function pollResourceUsage() {
 // ---------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------
+
+// ---------------------------------------------------------------------
+// Keyboard shortcuts (desktop)
+// ---------------------------------------------------------------------
+
+const shortcutsOverlay = $("shortcuts-overlay");
+const shortcutsBtn = $("shortcuts-btn");
+
+function topOverlay() {
+  if (!shortcutsOverlay.hidden) return "help";
+  if (!settingsOverlay.hidden) return "settings";
+  if (!refineOverlay.hidden) return "refine";
+  if (!bgEditorOverlay.hidden) return "background";
+  return null;
+}
+
+function toggleShortcutHelp() {
+  if (!shortcutsOverlay.hidden) {
+    shortcutsOverlay.hidden = true;
+    return;
+  }
+  const list = $("shortcuts-list");
+  list.innerHTML = "";
+  for (const [keys, labelKey] of shortcutList(IS_MAC)) {
+    const term = document.createElement("dt");
+    const kbd = document.createElement("kbd");
+    kbd.textContent = keys;
+    term.appendChild(kbd);
+    const label = document.createElement("dd");
+    bindText(label, () => t(labelKey));
+    list.append(term, label);
+  }
+  shortcutsOverlay.hidden = false;
+}
+
+shortcutsBtn.addEventListener("click", toggleShortcutHelp);
+$("shortcuts-close-btn").addEventListener("click", toggleShortcutHelp);
+shortcutsOverlay.addEventListener("click", (event) => {
+  if (event.target === shortcutsOverlay) shortcutsOverlay.hidden = true;
+});
+
+function nudgeBrush(step) {
+  const { min, max } = refineBrushSizeInput;
+  const next = Math.min(Number(max), Math.max(Number(min), refineBrushPercent + step));
+  refineBrushSizeInput.value = String(next);
+  refineBrushSizeInput.dispatchEvent(new Event("input"));
+}
+
+/** Buttons are clicked rather than their handlers called, so a disabled one does nothing. */
+function runShortcut(action) {
+  const single = !panelSingle.hidden;
+  const hasResult = single && !singleResult.hidden;
+  const overlay = topOverlay();
+  switch (action) {
+    case "close":
+      if (overlay === "help") shortcutsOverlay.hidden = true;
+      else if (overlay === "settings") settingsCloseBtn.click();
+      else if (overlay === "refine") refineDoneBtn.click();
+      else bgEditorDoneBtn.click();
+      break;
+    case "help": toggleShortcutHelp(); break;
+    case "settings":
+      if (overlay === "settings") settingsCloseBtn.click();
+      else settingsBtn.click();
+      break;
+    case "tabSingle": tabSingle.click(); break;
+    case "tabBatch": tabBatch.click(); break;
+    case "open":
+      if (!busy) (single ? singlePickBtn : batchPickFilesBtn).click();
+      break;
+    case "openFolder":
+      if (!busy) {
+        activateTab("batch");
+        batchPickFolderBtn.click();
+      }
+      break;
+    case "save":
+      if (overlay === "refine") refineDownloadBtn.click();
+      else if (overlay === "background") bgEditorDownloadBtn.click();
+      // A single result is written as soon as it is processed: point to it.
+      else if (hasResult) toastSaved(t("status.imageSaved"), lastSingleOutputPath);
+      else if (!single && !batchZipBtn.hidden) batchZipBtn.click();
+      break;
+    case "copy":
+      if (overlay === "background") bgEditorCopyBtn.click();
+      else if (hasResult) singleCopyBtn.click();
+      break;
+    case "another":
+      if (busy) break;
+      if (hasResult) singleResetBtn.click();
+      else if (!single && !batchResult.hidden) batchResetBtn.click();
+      break;
+    case "refine":
+      if (hasResult) singleRefineBtn.click();
+      break;
+    case "background":
+      if (hasResult) singleEditBgBtn.click();
+      break;
+    case "undo": refineUndoBtn.click(); break;
+    case "redo": refineRedoBtn.click(); break;
+    case "erase":
+    case "restore":
+      refineModeRow.querySelector(`[data-mode="${action}"]`).click();
+      break;
+    case "brushSmaller": nudgeBrush(-2); break;
+    case "brushLarger": nudgeBrush(2); break;
+  }
+}
+
+/** A focused slider or checkbox should not swallow the single-letter shortcuts. */
+function isTypingTarget(target) {
+  if (target instanceof HTMLInputElement) return !["range", "checkbox", "color", "radio", "button"].includes(target.type);
+  return isEditableTarget(target);
+}
+
+if (IS_ANDROID) {
+  shortcutsBtn.hidden = true;
+} else {
+  document.addEventListener("keydown", (event) => {
+    const action = matchShortcut(event, { overlay: topOverlay(), typing: isTypingTarget(event.target) }, IS_MAC);
+    if (!action) return;
+    // Selected text keeps the normal copy.
+    if (action === "copy" && String(window.getSelection())) return;
+    event.preventDefault();
+    if (!event.repeat || ["undo", "redo", "brushSmaller", "brushLarger"].includes(action)) runShortcut(action);
+  });
+}
 
 async function init() {
   // Read straight from the running build (tauri.conf.json's `version` at

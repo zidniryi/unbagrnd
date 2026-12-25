@@ -1698,3 +1698,30 @@ kbd {
 .bg-editor-topbar-center .btn-icon {
   font-size: 20px;
 }
+
+/* Keyboard shortcut help */
+.shortcuts-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  align-items: baseline;
+}
+
+.shortcuts-list dd {
+  margin: 0;
+}
+
+.shortcuts-list kbd {
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: 0.75;
+}
+
+#shortcuts-btn[hidden] {
+  display: none;
+}

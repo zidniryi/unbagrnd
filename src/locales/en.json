@@ -316,5 +316,25 @@
     "original": "Original photo",
     "scaleLabel": "Upscale factor",
     "run": "Upscale"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "buttonTitle": "Keyboard shortcuts (?)",
+    "open": "Open images",
+    "openFolder": "Open a folder (batch)",
+    "paste": "Paste an image",
+    "copy": "Copy the result",
+    "save": "Download from the editor, or show the saved file",
+    "another": "Process another",
+    "tabs": "Single / Batch",
+    "refine": "Refine the cutout",
+    "background": "Edit background",
+    "brushMode": "In Refine: erase / restore",
+    "brushSize": "In Refine: smaller / larger brush",
+    "undo": "Undo",
+    "redo": "Redo",
+    "close": "Close the editor or dialog",
+    "settings": "Settings",
+    "help": "This list"
   }
 }
