@@ -47,7 +47,9 @@ test("auto follows the primary system language", () => {
   assert.equal(resolveLanguage("auto", ["zh"]), "zh-CN");
   assert.equal(resolveLanguage("auto", ["zh-Hans-SG"]), "zh-CN");
   assert.equal(resolveLanguage("auto", ["zh-TW"]), "en");
-  assert.equal(resolveLanguage("auto", ["id-ID", "zh-CN"]), "en");
+  assert.equal(resolveLanguage("auto", ["id-ID", "zh-CN"]), "id");
+  assert.equal(resolveLanguage("auto", ["in-ID"]), "id");
+  assert.equal(resolveLanguage("auto", ["fr-FR"]), "en");
   assert.equal(resolveLanguage("auto", []), "en");
   assert.equal(resolveLanguage("en", ["zh-CN"]), "en");
   assert.equal(resolveLanguage("zh-CN", ["en"]), "zh-CN");

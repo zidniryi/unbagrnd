@@ -6,6 +6,7 @@
 export const LANGUAGES = [
   { code: "en", label: "English" },
   { code: "zh-CN", label: "简体中文" },
+  { code: "id", label: "Bahasa Indonesia" },
 ];
 const FALLBACK = "en";
 
@@ -30,6 +31,8 @@ export function resolveLanguage(preference, systemLanguages = []) {
   // Traditional Chinese readers are better served by English than by
   // Simplified Chinese until a zh-TW catalog exists.
   if (/^zh\b(?!.*(hant|tw|hk|mo))/.test(primary)) return "zh-CN";
+  // "in" is the code older Android WebViews report for Indonesian.
+  if (/^(id|in)\b/.test(primary)) return "id";
   return FALLBACK;
 }
 

@@ -33,7 +33,7 @@ test("escape only closes something that is open", () => {
 });
 
 test("every help row has a translation in every language", () => {
-  for (const lang of ["en", "zh-CN"]) {
+  for (const lang of ["en", "zh-CN", "id"]) {
     const catalog = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url)));
     for (const [, key] of shortcutList(true)) {
       assert.ok(key.split(".").reduce((node, part) => node?.[part], catalog), `${lang}: ${key}`);

@@ -14,7 +14,7 @@ pub const EXPORT_FORMATS: &[&str] = &["png", "svg", "webp"];
 
 /// UI language choices; "auto" follows the system language. Keep in step with
 /// `LANGUAGES` in `src/i18n.js`.
-pub const LANGUAGES: &[&str] = &["auto", "en", "zh-CN"];
+pub const LANGUAGES: &[&str] = &["auto", "en", "zh-CN", "id"];
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

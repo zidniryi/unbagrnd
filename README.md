@@ -523,7 +523,7 @@ after setup) apply to any contribution.
 
 ### Translations
 
-The app speaks English and 简体中文, chosen under Settings → Language ("Auto"
+The app speaks English, 简体中文 and Bahasa Indonesia, chosen under Settings → Language ("Auto"
 follows the system language). To add a language, see
 [`src/locales/README.md`](src/locales/README.md).
 
