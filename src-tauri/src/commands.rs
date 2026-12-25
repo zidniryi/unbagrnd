@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 use unbagrnd_core::bg_remove::{self, InferenceState};
+use unbagrnd_core::upscale::{self, UpscaleState};
 
 use crate::background::{self, Fill, GradientSpec, ShadowSpec};
 use crate::clipboard;
@@ -735,6 +736,64 @@ pub async fn export_refine(
     .map_err(|e| format!("background task failed: {e}"))?
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpscaleResult {
+    pub output_path: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Clone, Serialize)]
+pub struct UpscaleProgress {
+    pub done: u32,
+    pub total: u32,
+}
+
+/// Enlarges the most recent single-image result 2x or 4x with the on-device
+/// Real-ESRGAN model and writes it next to (or into `output_dir`) the source
+/// file, suffixed `-2x`/`-4x`. `source` is `"original"` for the untouched
+/// photo; anything else (in practice `"cutout"`) is the working cutout,
+/// including committed refine edits. Emits `upscale-progress` per tile.
+#[tauri::command]
+pub async fn upscale_result(
+    app: AppHandle,
+    source: String,
+    scale: u32,
+    output_dir: Option<String>,
+    export_format: Option<String>,
+) -> Result<UpscaleResult, String> {
+    let format = resolve_export_format(&app, export_format.as_deref())?;
+    // Clone only the one image needed, not the whole session.
+    let (input_path, image) = with_last_session(&app, |session| {
+        let image = if source == "original" {
+            &session.original
+        } else {
+            &session.current
+        };
+        upscale::validate(image.width(), image.height(), scale)?;
+        Ok((session.input_path.clone(), image.clone()))
+    })?;
+    let suffix = format!("-{scale}x");
+    let output_path = output_path_for(&app, &input_path, output_dir.as_deref(), &suffix, &format)?;
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<UpscaleResult, String> {
+        let state = app.state::<UpscaleState>();
+        let enlarged = upscale::upscale(state.inner(), &image, scale, |done, total| {
+            let _ = app.emit("upscale-progress", UpscaleProgress { done, total });
+        })?;
+        write_output(&enlarged, &output_path, &format)?;
+        publish_to_gallery(&app, &output_path, &format);
+        Ok(UpscaleResult {
+            output_path: output_path.display().to_string(),
+            width: enlarged.width(),
+            height: enlarged.height(),
+        })
+    })
+    .await
+    .map_err(|e| format!("background task failed: {e}"))?
+}
+
 /// Opens the most recently exported image in the system photo viewer.
 ///
 /// This exists only as the Android fallback for the "reveal in folder"
@@ -1268,13 +1327,8 @@ fn publish_to_gallery(app: &AppHandle, path: &Path, format: &str) {
     let Some(display_name) = path.file_name().and_then(|n| n.to_str()) else {
         return;
     };
-    match std::fs::read(path) {
-        Ok(bytes) => {
-            if let Err(e) = crate::android_gallery::publish(app, display_name, mime_type, &bytes) {
-                eprintln!("could not publish exported image to the gallery: {e}");
-            }
-        }
-        Err(e) => eprintln!("could not read exported image back for the gallery: {e}"),
+    if let Err(e) = crate::android_gallery::publish(app, display_name, mime_type, path) {
+        eprintln!("could not publish exported image to the gallery: {e}");
     }
 }
 

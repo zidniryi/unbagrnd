@@ -17,9 +17,9 @@
 //! platform anyway, so [`open_last_in_gallery`] opens the most recently
 //! published image directly in the user's photo viewer instead.
 
+use std::path::Path;
 use std::sync::Mutex;
 
-use base64::Engine;
 use serde::{Deserialize, Serialize};
 use tauri::{
     plugin::{Builder as PluginBuilder, PluginHandle, TauriPlugin},
@@ -34,7 +34,7 @@ struct LastGalleryUri(Mutex<Option<String>>);
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SaveRequest {
-    bytes_base64: String,
+    source_path: String,
     display_name: String,
     mime_type: String,
 }
@@ -65,7 +65,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
-/// Writes `bytes` into the public `Pictures/unbagrnd` collection and
+/// Copies the file at `source` into the public `Pictures/unbagrnd` collection and
 /// remembers its URI for [`open_last_in_gallery`].
 ///
 /// Best-effort by design: callers should log and otherwise ignore a
@@ -76,11 +76,11 @@ pub fn publish<R: Runtime>(
     app: &AppHandle<R>,
     display_name: &str,
     mime_type: &str,
-    bytes: &[u8],
+    source: &Path,
 ) -> Result<(), String> {
     let handle = app.state::<GalleryHandle<R>>();
     let request = SaveRequest {
-        bytes_base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+        source_path: source.display().to_string(),
         display_name: display_name.to_string(),
         mime_type: mime_type.to_string(),
     };

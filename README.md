@@ -22,8 +22,8 @@
 </p>
 
 A small desktop app that uses AI to remove the background from images —
-entirely on your device. No cloud API, no account, no telemetry, and no
-internet access required after a one-time setup step.
+entirely on your device. No cloud API, no account, and background removal needs
+no internet after a one-time setup step.
 
 - **On-device AI.** Background removal runs through a real neural network
   (ONNX Runtime), inferred locally on your machine. No image, filename, or
@@ -33,9 +33,10 @@ internet access required after a one-time setup step.
 - **Pick your AI model.** Choose from several background-removal models in
   Settings, trading off speed vs. accuracy. Each downloads once on first use
   (starting at ~43 MB for the default) and is cached locally after that.
-- **Offline after setup.** The only network requests the app ever makes are
-  those one-time model downloads. Nothing else — no analytics, no update
-  checks.
+- **Offline processing.** Images are never uploaded. Besides the one-time model
+  downloads, desktop builds ask GitHub whether a newer release is available.
+- **Ads on Android only.** The Android app shows AdMob ads and offers updates
+  through Google Play; see the [privacy policy](docs/playstore/privacy-policy.md).
 - **Single and batch.** Process one image, or a whole folder, from the same
   window. Batches can apply one background color or gradient, drop shadow
   and output size to every image, name outputs from a template (`{name}`, `{index}`), be cancelled
@@ -44,6 +45,10 @@ internet access required after a one-time setup step.
   cutout, with undo/redo — for the spots the model gets almost right.
 - **Refine the edge.** Shift (shrink/grow), smooth, or feather the cutout's
   outline with live preview — for hair and fur.
+- **AI upscale (2× / 4×).** Enlarge the cutout or the original photo with
+  Real-ESRGAN (`realesr-general-x4v3`). The model (under 5 MB) ships inside the
+  app, so it works offline with nothing to download. Output is limited to 25 MP
+  on Android and 80 MP on desktop, so it suits small or low-resolution photos.
 - **Export the mask.** Save the cutout's alpha channel as a black-and-white
   matte, for use as a layer mask in design tools.
 - **Paste and copy.** Press ⌘V / Ctrl+V (or click "Paste image") to process

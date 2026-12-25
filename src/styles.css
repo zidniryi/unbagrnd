@@ -711,6 +711,28 @@ main {
   margin-top: 14px;
 }
 
+.upscale-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.upscale-title {
+  font-weight: 600;
+}
+
+.upscale-bar .size-select {
+  width: auto;
+  padding-right: 32px;
+}
+
+.upscale-progress {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
 .result-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -1651,4 +1673,28 @@ kbd {
 
 .bg-shadow-opacity[hidden] {
   display: none;
+}
+
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+}
+
+.update-banner[hidden] {
+  display: none;
+}
+
+.btn-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.bg-editor-topbar-center .btn-icon {
+  font-size: 20px;
 }

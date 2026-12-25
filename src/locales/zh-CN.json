@@ -108,8 +108,8 @@
   },
   "refine": {
     "title": "精修",
-    "undo": "撤销",
-    "redo": "重做",
+    "undo": "撤销（Ctrl/⌘+Z）",
+    "redo": "重做（Ctrl+Y 或 ⌘⇧Z）",
     "downloadMask": "下载蒙版",
     "mask": "蒙版",
     "mode": "模式",
@@ -185,7 +185,9 @@
     "custom": "自定义",
     "distance": "距离"
   },
+  "update": {"available": "新版本 {version} 已发布。", "get": "获取更新", "later": "稍后"},
   "settings": {
+    "adPrivacy": "广告隐私选项",
     "close": "关闭设置",
     "appearance": "外观",
     "theme": "主题",
@@ -232,7 +234,9 @@
     "cancelling": "处理完当前图片后取消…",
     "creatingZip": "正在创建 ZIP…",
     "zipSavedTo": "ZIP 已保存到 {path}",
-    "zipSaved": "ZIP 已保存"
+    "zipSaved": "ZIP 已保存",
+    "upscaling": "AI 放大中… {percent}%",
+    "upscaled": "已放大至 {width}×{height}"
   },
   "backend": {
     "resultLock": "结果状态锁已损坏",
@@ -301,6 +305,16 @@
     "readOutput": "无法读取模型输出：{details}",
     "outputSize": "模型输出大小异常",
     "outputShape": "模型输出形状异常：{details}",
-    "outOfMemory": "内存不足，无法运行此模型。请关闭其他应用或选择更轻量的模型（如 Silueta）。详情：{details}"
+    "outOfMemory": "内存不足，无法运行此模型。请关闭其他应用或选择更轻量的模型（如 Silueta）。详情：{details}",
+    "upscaleFactor": "放大倍数只能是 2 或 4",
+    "upscaleTooLarge": "图片太大，无法在此设备上放大"
+  },
+  "upscale": {
+    "title": "✨ AI 放大",
+    "sourceLabel": "要放大的图片",
+    "cutout": "抠图结果（无背景）",
+    "original": "原始照片",
+    "scaleLabel": "放大倍数",
+    "run": "放大"
   }
 }

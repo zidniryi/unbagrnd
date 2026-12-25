@@ -46,6 +46,13 @@ fn ensure_ort_environment() {
 }
 
 fn build_session(model_path: &Path) -> Result<Session, String> {
+    session_builder()?
+        .commit_from_file(model_path)
+        .map_err(|e| format!("failed to load the model: {e}"))
+}
+
+/// The session settings every model in this crate is loaded with.
+pub(crate) fn session_builder() -> Result<ort::session::builder::SessionBuilder, String> {
     ensure_ort_environment();
     let threads = std::thread::available_parallelism()
         .map(|n| n.get())
@@ -58,7 +65,7 @@ fn build_session(model_path: &Path) -> Result<Session, String> {
     // memory" on machines with little free RAM. Turning both off makes ORT
     // allocate each tensor on demand and free it as soon as it's dead, so
     // peak usage is the real working set instead of an over-sized arena.
-    Session::builder()
+    let builder = Session::builder()
         .map_err(|e| format!("failed to initialize the inference session: {e}"))?
         .with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
         .map_err(|e| format!("failed to configure the inference session: {e}"))?
@@ -67,9 +74,8 @@ fn build_session(model_path: &Path) -> Result<Session, String> {
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| format!("failed to configure the inference session: {e}"))?
         .with_intra_threads(threads)
-        .map_err(|e| format!("failed to configure the inference session: {e}"))?
-        .commit_from_file(model_path)
-        .map_err(|e| format!("failed to load the model: {e}"))
+        .map_err(|e| format!("failed to configure the inference session: {e}"))?;
+    Ok(builder)
 }
 
 /// Removes the background from an already-decoded image using the given

@@ -108,8 +108,8 @@
   },
   "refine": {
     "title": "Refine",
-    "undo": "Undo",
-    "redo": "Redo",
+    "undo": "Undo (Ctrl/⌘+Z)",
+    "redo": "Redo (Ctrl+Y or ⌘⇧Z)",
     "downloadMask": "Download mask",
     "mask": "Mask",
     "mode": "Mode",
@@ -185,7 +185,9 @@
     "custom": "Custom",
     "distance": "Distance"
   },
+  "update": {"available": "Version {version} is available.", "get": "Get update", "later": "Later"},
   "settings": {
+    "adPrivacy": "Ad privacy choices",
     "close": "Close settings",
     "appearance": "Appearance",
     "theme": "Theme",
@@ -232,7 +234,9 @@
     "cancelling": "Cancelling after the current image…",
     "creatingZip": "Creating ZIP…",
     "zipSavedTo": "Saved ZIP to {path}",
-    "zipSaved": "ZIP saved"
+    "zipSaved": "ZIP saved",
+    "upscaling": "Upscaling with AI… {percent}%",
+    "upscaled": "Upscaled to {width}×{height}"
   },
   "backend": {
     "resultLock": "result state lock was poisoned",
@@ -301,6 +305,16 @@
     "readOutput": "failed to read model output: {details}",
     "outputSize": "unexpected model output size",
     "outputShape": "unexpected model output shape: {details}",
-    "outOfMemory": "not enough free memory for this model. Close other apps or pick a lighter model (e.g. Silueta). Details: {details}"
+    "outOfMemory": "not enough free memory for this model. Close other apps or pick a lighter model (e.g. Silueta). Details: {details}",
+    "upscaleFactor": "upscale factor must be 2 or 4",
+    "upscaleTooLarge": "this image is too large to upscale on this device"
+  },
+  "upscale": {
+    "title": "✨ AI Upscale",
+    "sourceLabel": "Image to upscale",
+    "cutout": "Cutout (no background)",
+    "original": "Original photo",
+    "scaleLabel": "Upscale factor",
+    "run": "Upscale"
   }
 }

@@ -1,3 +1,4 @@
+import { findUpdate } from "./update.js";
 // This project has no bundler (see README / tauri.conf.json `app.withGlobalTauri`),
 // so the Tauri JS APIs are read off the `window.__TAURI__` global injected at
 // runtime rather than imported as ES modules (bare specifiers like
@@ -89,6 +90,10 @@ const singleResetBtn = $("single-reset-btn");
 const singleEditBgBtn = $("single-edit-bg-btn");
 const singleRefineBtn = $("single-refine-btn");
 const singleMaskBtn = $("single-mask-btn");
+const upscaleBtn = $("upscale-btn");
+const upscaleSource = $("upscale-source");
+const upscaleScale = $("upscale-scale");
+const upscaleProgress = $("upscale-progress");
 const singleCopyBtn = $("single-copy-btn");
 const singlePasteBtn = $("single-paste-btn");
 const singlePasteHint = $("single-paste-hint");
@@ -227,6 +232,7 @@ let refineMode = "erase"; // "erase" | "restore"
 let refineRestoreTo = "original"; // "original" | "start"
 let refineBrushPercent = 10; // 1-40, % of the image's longer side
 let refineStrokes = []; // uncommitted strokes since the last apply/clear
+let refineStrokesUndone = []; // uncommitted strokes taken back by undo, for redo
 let refineCurrentStroke = null; // in-progress stroke while the pointer is down
 let refineUndoDepth = 0; // mirrors the backend's undo stack size
 let refineRedoDepth = 0; // mirrors the backend's redo stack size
@@ -831,7 +837,40 @@ async function exportMask() {
 }
 
 singleMaskBtn.addEventListener("click", exportMask);
-refineMaskBtn.addEventListener("click", exportMask);
+refineMaskBtn.addEventListener("click", async () => {
+  if (await commitRefineEdits()) exportMask();
+});
+
+async function upscaleResult() {
+  if (busy) return;
+  setBusy(true);
+  let unlisten = null;
+  try {
+    setStatus("status.upscaling", { percent: 0 });
+    upscaleProgress.textContent = statusLine.textContent;
+    unlisten = await listen("upscale-progress", ({ payload }) => {
+      setStatus("status.upscaling", { percent: Math.round((100 * payload.done) / payload.total) });
+      upscaleProgress.textContent = statusLine.textContent;
+    });
+    const result = await invoke("upscale_result", {
+      source: upscaleSource.value,
+      scale: Number(upscaleScale.value),
+      outputDir,
+      exportFormat,
+    });
+    lastSingleOutputPath = result.outputPath;
+    setStatus("status.savedTo", { path: result.outputPath });
+    toastSaved(t("status.upscaled", { width: result.width, height: result.height }), result.outputPath);
+  } catch (err) {
+    fail(err);
+  } finally {
+    unlisten?.();
+    upscaleProgress.textContent = "";
+    setBusy(false);
+  }
+}
+
+upscaleBtn.addEventListener("click", upscaleResult);
 
 singleRevealBtn.addEventListener("click", () => {
   // On Android this falls back to opening the exported photo in the
@@ -1627,9 +1666,10 @@ function updateRefineControls() {
   updateRefineUndoRedoButtons();
 }
 
+/** Undo and redo cover pending brush strokes first, then applied edits. */
 function updateRefineUndoRedoButtons() {
-  refineUndoBtn.disabled = refineUndoDepth <= 0;
-  refineRedoBtn.disabled = refineRedoDepth <= 0;
+  refineUndoBtn.disabled = refineStrokes.length === 0 && refineUndoDepth <= 0;
+  refineRedoBtn.disabled = refineStrokesUndone.length === 0 && refineRedoDepth <= 0;
 }
 
 refineCanvas.addEventListener("pointerdown", (event) => {
@@ -1660,7 +1700,11 @@ function endRefineStroke() {
   if (refineCurrentStroke) {
     refineStrokes.push(refineCurrentStroke);
     refineCurrentStroke = null;
+    // A new stroke ends the redo history.
+    refineStrokesUndone = [];
+    refineRedoDepth = 0;
     updateRefineStrokeButtons();
+    updateRefineUndoRedoButtons();
     scheduleRefinePreviewUpdate();
   }
 }
@@ -1822,13 +1866,16 @@ edgeResetBtn.addEventListener("click", () => {
   updateEdgeControls();
 });
 
-edgeApplyBtn.addEventListener("click", async () => {
-  if (!edgePending() || busy) return;
+/** Commits the pending edge adjustment; same return contract as applyPendingStrokes. */
+async function applyPendingEdges() {
+  if (!edgePending()) return true;
+  if (busy) return false;
   clearTimeout(edgePreviewDebounceTimer);
   edgePreviewRequestId++; // invalidate any in-flight preview response
   setBusy(true);
   refineLocked = true;
   updateEdgeControls();
+  let ok = false;
   refineLoading.hidden = false;
   try {
     const dataUrl = await invoke("apply_edges", { edges: currentEdgeSpec() });
@@ -1840,6 +1887,7 @@ edgeApplyBtn.addEventListener("click", async () => {
     previewAfter.src = dataUrl;
     setStatus("status.edgeApplied");
     showToast(t("status.edgeAppliedToast"), { duration: 2200 });
+    ok = true;
   } catch (err) {
     fail(err);
   } finally {
@@ -1848,7 +1896,17 @@ edgeApplyBtn.addEventListener("click", async () => {
     setBusy(false);
     updateRefineControls();
   }
+  return ok;
+}
+
+edgeApplyBtn.addEventListener("click", () => {
+  applyPendingEdges();
 });
+
+/** Saving or leaving the editor keeps what is on the canvas, applied or not. */
+async function commitRefineEdits() {
+  return (await applyPendingStrokes()) && (await applyPendingEdges());
+}
 
 refineClearBtn.addEventListener("click", () => {
   clearTimeout(refinePreviewDebounceTimer);
@@ -1859,9 +1917,12 @@ refineClearBtn.addEventListener("click", () => {
   // canvas and the editor looks stuck.
   refineLoading.hidden = true;
   refineStrokes = [];
+  refineStrokesUndone = [];
   refineCurrentStroke = null;
   updateRefineStrokeButtons();
-  redrawRefineCanvasBase();
+  updateRefineUndoRedoButtons();
+  // The canvas base is the last preview, strokes included: fetch it again.
+  scheduleRefinePreviewUpdate();
 });
 
 /**
@@ -1886,6 +1947,7 @@ async function applyPendingStrokes() {
       restoreTo: refineRestoreTo,
     });
     refineStrokes = [];
+    refineStrokesUndone = [];
     refineUndoDepth = Math.min(refineUndoDepth + 1, 15);
     refineRedoDepth = 0;
     refineBaseImg = await loadImage(dataUrl);
@@ -1913,8 +1975,21 @@ refineApplyBtn.addEventListener("click", () => {
   applyPendingStrokes();
 });
 
+/** Moves one pending stroke between the two lists and redraws the preview. */
+function moveRefineStroke(from, to) {
+  to.push(from.pop());
+  updateRefineStrokeButtons();
+  updateRefineUndoRedoButtons();
+  scheduleRefinePreviewUpdate();
+}
+
 refineUndoBtn.addEventListener("click", async () => {
-  if (refineUndoDepth <= 0 || busy) return;
+  if (busy || refinePointerDown) return;
+  if (refineStrokes.length > 0) {
+    moveRefineStroke(refineStrokes, refineStrokesUndone);
+    return;
+  }
+  if (refineUndoDepth <= 0) return;
   setBusy(true);
   refineLocked = true;
   refineLoading.hidden = false;
@@ -1940,7 +2015,12 @@ refineUndoBtn.addEventListener("click", async () => {
 });
 
 refineRedoBtn.addEventListener("click", async () => {
-  if (refineRedoDepth <= 0 || busy) return;
+  if (busy || refinePointerDown) return;
+  // Applied edits were undone after the pending strokes, so they come back first.
+  if (refineRedoDepth <= 0) {
+    if (refineStrokesUndone.length > 0) moveRefineStroke(refineStrokesUndone, refineStrokes);
+    return;
+  }
   setBusy(true);
   refineLocked = true;
   refineLoading.hidden = false;
@@ -1965,12 +2045,25 @@ refineRedoBtn.addEventListener("click", async () => {
   }
 });
 
-refineDoneBtn.addEventListener("click", () => {
+// Ctrl+Z / ⌘Z undoes, Ctrl+Shift+Z / ⌘⇧Z or Ctrl+Y redoes, while refining.
+document.addEventListener("keydown", (event) => {
+  if (refineOverlay.hidden || event.altKey || !(IS_MAC ? event.metaKey : event.ctrlKey)) return;
+  const key = event.key.toLowerCase();
+  let button = null;
+  if (key === "z") button = event.shiftKey ? refineRedoBtn : refineUndoBtn;
+  else if (key === "y" && !IS_MAC) button = refineRedoBtn;
+  if (!button) return;
+  event.preventDefault();
+  button.click(); // a disabled button ignores this
+});
+
+refineDoneBtn.addEventListener("click", async () => {
+  if (!(await commitRefineEdits())) return;
   refineOverlay.hidden = true;
 });
 
 refineDownloadBtn.addEventListener("click", async () => {
-  if (busy) return;
+  if (busy || !(await commitRefineEdits())) return;
   setBusy(true);
   try {
     setStatus("status.saving");
@@ -1990,6 +2083,7 @@ singleRefineBtn.addEventListener("click", async () => {
   refineRestoreTo = "original";
   refineBrushPercent = 10;
   refineStrokes = [];
+  refineStrokesUndone = [];
   refineCurrentStroke = null;
   refineUndoDepth = 0;
   refineRedoDepth = 0;
@@ -2617,4 +2711,35 @@ async function init() {
   }
 }
 
-init();
+/** Ads and the update prompt. Neither may ever get in the way of the app. */
+async function startServices() {
+  if (/Android/i.test(navigator.userAgent)) {
+    invoke("check_play_update").catch(() => {});
+    invoke("start_ads").catch(() => {});
+    return;
+  }
+  const update = await findUpdate(await getVersion());
+  if (!update) return;
+  $("update-banner-text").textContent = t("update.available", { version: update.version });
+  $("update-banner-get").onclick = () => window.__TAURI__.opener.openUrl(update.url).catch(fail);
+  $("update-banner-close").onclick = () => ($("update-banner").hidden = true);
+  $("update-banner").hidden = false;
+}
+
+/** The user finished one job and is starting another. */
+function adBreak() {
+  invoke("ad_break").catch(() => {});
+}
+
+singleResetBtn.addEventListener("click", adBreak);
+batchResetBtn.addEventListener("click", adBreak);
+
+const adPrivacyBtn = $("ad-privacy-btn");
+adPrivacyBtn.addEventListener("click", () => invoke("ad_privacy_options").catch(fail));
+$("settings-btn").addEventListener("click", () => {
+  invoke("ad_privacy_required")
+    .then((required) => ($("ad-privacy-section").hidden = !required))
+    .catch(() => {});
+});
+
+init().then(startServices);

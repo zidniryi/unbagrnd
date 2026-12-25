@@ -7,3 +7,4 @@
 
 pub mod bg_remove;
 pub mod models;
+pub mod upscale;
