@@ -44,7 +44,9 @@
     "birefnet-general-lite": { "name": "BiRefNet (General, Lite)", "description": "General use, newer architecture, cleaner edges and hair detail" },
     "u2net_human_seg": { "name": "U2-Net (Human)", "description": "Portraits and people" },
     "u2net_cloth_seg": { "name": "U2-Net (Cloth)", "description": "Clothing / garment parsing (keeps all detected garment regions)" },
-    "isnet-anime": { "name": "IS-Net (Anime)", "description": "Anime and illustration characters" }
+    "isnet-anime": { "name": "IS-Net (Anime)", "description": "Anime and illustration characters" },
+    "ben2": { "name": "BEN2", "description": "Detailed edges and hair, slower than the small models" },
+    "ben3": { "name": "BEN3", "description": "Newest BEN model, detailed cutouts, largest download" }
   },
   "single": {
     "tab": "Single",

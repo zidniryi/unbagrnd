@@ -44,7 +44,9 @@
     "birefnet-general-lite": { "name": "BiRefNet（通用，轻量）", "description": "通用场景，架构更新，边缘和发丝细节更干净" },
     "u2net_human_seg": { "name": "U2-Net（人像）", "description": "人像与人物" },
     "u2net_cloth_seg": { "name": "U2-Net（服装）", "description": "服装解析（保留检测到的所有衣物区域）" },
-    "isnet-anime": { "name": "IS-Net（动漫）", "description": "动漫与插画角色" }
+    "isnet-anime": { "name": "IS-Net（动漫）", "description": "动漫与插画角色" },
+    "ben2": { "name": "BEN2", "description": "边缘和发丝细节丰富，比小模型慢" },
+    "ben3": { "name": "BEN3", "description": "最新的 BEN 模型，抠图细节丰富，下载体积最大" }
   },
   "single": {
     "tab": "单张",

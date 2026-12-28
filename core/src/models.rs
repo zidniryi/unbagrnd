@@ -60,6 +60,10 @@ pub enum OutputMode {
     /// segmentation model, which classifies garment regions rather than
     /// predicting a single soft matte.
     ClothSegAnyForeground,
+    /// Several candidate masks `(1, N, H, W)`, already probabilities, plus
+    /// a ranking score `(1, N)` as the second output: keep the
+    /// best-scoring mask as is. Used by BEN3.
+    BestHypothesis,
 }
 
 /// Static description of one selectable background-removal model.
@@ -79,18 +83,27 @@ pub struct ModelSpec {
     pub mean: [f32; 3],
     /// Per-channel (R, G, B) normalization std-dev.
     pub std: [f32; 3],
+    /// Scale pixels by a fixed 255 (the BEN models) rather than by the
+    /// image's brightest channel value (`rembg`'s convention, used by the
+    /// rest).
+    pub fixed_scale: bool,
     /// Whether the raw output needs a sigmoid applied before normalizing
     /// (BiRefNet outputs logits; the U2-Net/IS-Net family doesn't).
     pub apply_sigmoid: bool,
     pub output_mode: OutputMode,
 }
 
-/// All models are re-hosted ONNX release assets of `developersharif/bgremover-app`
-/// (free to redistribute) - the underlying weights are the same ones used by
-/// the popular `rembg` Python tool (U2-Net, IS-Net, BiRefNet, Silueta), each
-/// MIT/Apache-licensed and free for personal and commercial use. Exact input
-/// size and normalization for each model come from `rembg`'s own session
-/// implementations, not guessed.
+/// Most models are re-hosted ONNX release assets of
+/// `developersharif/bgremover-app` - the same weights the popular `rembg`
+/// Python tool uses (U2-Net, IS-Net, BiRefNet, Silueta), each
+/// MIT/Apache-licensed, with input size and normalization taken from
+/// `rembg`'s own session implementations.
+///
+/// BEN2 and BEN3 come from their authors' Hugging Face repositories
+/// (`PramaLLC`, MIT), pinned to a commit; preprocessing follows the authors'
+/// inference code. BEN3's encoder has the DINOv3 architecture, so Meta's
+/// DINOv3 License may apply to it as well. Only BEN3's open generator is
+/// published; the fusion network of the commercial model is not.
 pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
         key: "silueta",
@@ -103,6 +116,7 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 320,
         mean: [0.485, 0.456, 0.406],
         std: [0.229, 0.224, 0.225],
+        fixed_scale: false,
         apply_sigmoid: false,
         output_mode: OutputMode::Alpha,
     },
@@ -117,6 +131,7 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 320,
         mean: [0.485, 0.456, 0.406],
         std: [0.229, 0.224, 0.225],
+        fixed_scale: false,
         apply_sigmoid: false,
         output_mode: OutputMode::Alpha,
     },
@@ -131,6 +146,7 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 1024,
         mean: [0.485, 0.456, 0.406],
         std: [0.229, 0.224, 0.225],
+        fixed_scale: false,
         apply_sigmoid: true,
         output_mode: OutputMode::Alpha,
     },
@@ -145,6 +161,7 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 320,
         mean: [0.485, 0.456, 0.406],
         std: [0.229, 0.224, 0.225],
+        fixed_scale: false,
         apply_sigmoid: false,
         output_mode: OutputMode::Alpha,
     },
@@ -159,6 +176,7 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 768,
         mean: [0.485, 0.456, 0.406],
         std: [0.229, 0.224, 0.225],
+        fixed_scale: false,
         apply_sigmoid: false,
         output_mode: OutputMode::ClothSegAnyForeground,
     },
@@ -173,8 +191,42 @@ pub const MODELS: &[ModelSpec] = &[
         input_size: 1024,
         mean: [0.485, 0.456, 0.406],
         std: [1.0, 1.0, 1.0],
+        fixed_scale: false,
         apply_sigmoid: false,
         output_mode: OutputMode::Alpha,
+    },
+    ModelSpec {
+        key: "ben2",
+        display_name: "BEN2",
+        description: "Detailed edges and hair, slower than the small models",
+        file_name: "BEN2_Base.onnx",
+        url: "https://huggingface.co/PramaLLC/BEN2/resolve/e48a20765fb421d19dcdb0bf3cc61e802ca5ec8f/BEN2_Base.onnx",
+        size_bytes: 222_932_053,
+        sha256: "22cea62108ff53b7ccc20f7a008bf30494228d84b1687f29ecbe76936a998101",
+        input_size: 1024,
+        // Same normalization as the PyTorch model's own inference code;
+        // the exported graph does not include it.
+        mean: [0.485, 0.456, 0.406],
+        std: [0.229, 0.224, 0.225],
+        fixed_scale: true,
+        apply_sigmoid: false,
+        output_mode: OutputMode::Alpha,
+    },
+    ModelSpec {
+        key: "ben3",
+        display_name: "BEN3",
+        description: "Newest BEN model, detailed cutouts, largest download",
+        file_name: "ben3.onnx",
+        url: "https://huggingface.co/PramaLLC/BEN3/resolve/65375e59851e9ce58ca5033bfa44f4ff75aa00d5/ben3.onnx",
+        size_bytes: 431_727_379,
+        sha256: "a8aee342cb7742e95cf1a3251201608e0978701c6ddc39598ca1b6fce7ccd4f3",
+        input_size: 1024,
+        // The exported graph applies ImageNet normalization itself.
+        mean: [0.0, 0.0, 0.0],
+        std: [1.0, 1.0, 1.0],
+        fixed_scale: true,
+        apply_sigmoid: false,
+        output_mode: OutputMode::BestHypothesis,
     },
 ];
 

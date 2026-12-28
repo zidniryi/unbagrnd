@@ -3308,6 +3308,7 @@ version = "2.0.0-rc.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4336a1e2b38848325241c72889086886004e589b7c74f335e60a8e8db5138a0b"
 dependencies = [
+ "half",
  "ndarray",
  "ort-sys",
  "smallvec",
@@ -5891,7 +5892,7 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -5911,7 +5912,7 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd-api"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5939,9 +5940,10 @@ dependencies = [
 
 [[package]]
 name = "unbagrnd-core"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "futures-util",
+ "half",
  "hex",
  "image",
  "ndarray",

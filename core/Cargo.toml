@@ -1,6 +1,6 @@
 [package]
 name = "unbagrnd-core"
-version = "0.7.2"
+version = "0.7.3"
 description = "Shared on-device background-removal inference core for unbagrnd: model catalog, model download/caching, and ONNX Runtime inference. Used by both the Tauri desktop app and the self-hosted REST API."
 authors = ["zidniryi"]
 license = "MIT"
@@ -13,7 +13,9 @@ edition = "2021"
 # between rc releases. `download-binaries` and `ndarray` are already on by
 # default for this crate, but are named explicitly here so the intent is
 # obvious to readers of this file.
-ort = { version = "=2.0.0-rc.13", default-features = true, features = ["download-binaries", "ndarray"] }
+ort = { version = "=2.0.0-rc.13", default-features = true, features = ["download-binaries", "ndarray", "half"] }
+# BEN2's exported graph returns its mask as f16.
+half = "2"
 ndarray = "0.17"
 
 # Image decode/resize/encode.

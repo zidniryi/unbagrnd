@@ -62,6 +62,14 @@
     "isnet-anime": {
       "name": "IS-Net (Anime)",
       "description": "Karakter anime dan ilustrasi"
+    },
+    "ben2": {
+      "name": "BEN2",
+      "description": "Detail tepi dan rambut, lebih lambat daripada model kecil"
+    },
+    "ben3": {
+      "name": "BEN3",
+      "description": "Model BEN terbaru, hasil potongan detail, unduhan paling besar"
     }
   },
   "single": {

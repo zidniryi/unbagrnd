@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use image::{imageops::FilterType, ImageBuffer, Luma, Rgba, RgbaImage};
-use ndarray::Array4;
+use ndarray::{Array4, CowArray};
 use ort::ep;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
@@ -151,15 +151,18 @@ fn run_inference(
     let resized = original.resize_exact(size, size, FilterType::Lanczos3);
     let rgb = resized.to_rgb8();
 
-    // Matches rembg's `BaseSession.normalize` exactly: every channel is
-    // divided by the single brightest pixel value in the resized image
-    // (not a fixed 255), then centered per-channel around this model's
-    // mean/std. This is the input distribution each model was trained on.
-    let max_val = rgb
-        .pixels()
-        .flat_map(|p| p.0)
-        .map(|c| c as f32)
-        .fold(1e-6_f32, f32::max);
+    // `rembg`'s `BaseSession.normalize` divides every channel by the single
+    // brightest pixel value in the resized image (not a fixed 255), then
+    // centers per-channel around this model's mean/std. This is the input
+    // distribution each of its models was trained on.
+    let max_val = if spec.fixed_scale {
+        255.0
+    } else {
+        rgb.pixels()
+            .flat_map(|p| p.0)
+            .map(|c| c as f32)
+            .fold(1e-6_f32, f32::max)
+    };
 
     let mut input = Array4::<f32>::zeros((1, 3, size as usize, size as usize));
     for (x, y, pixel) in rgb.enumerate_pixels() {
@@ -176,9 +179,16 @@ fn run_inference(
         .run(ort::inputs![input_tensor])
         .map_err(|e| format!("inference failed: {e}"))?;
 
-    let mask = outputs[0]
-        .try_extract_array::<f32>()
-        .map_err(|e| format!("failed to read model output: {e}"))?;
+    // Most models return f32; BEN2's graph returns f16.
+    let mask = match outputs[0].try_extract_array::<f32>() {
+        Ok(mask) => CowArray::from(mask),
+        Err(_) => CowArray::from(
+            outputs[0]
+                .try_extract_array::<half::f16>()
+                .map_err(|e| format!("failed to read model output: {e}"))?
+                .mapv(half::f16::to_f32),
+        ),
+    };
 
     match spec.output_mode {
         OutputMode::Alpha => {
@@ -207,6 +217,22 @@ fn run_inference(
 
             ImageBuffer::from_raw(size, size, mask_bytes)
                 .ok_or_else(|| "unexpected model output size".to_string())
+        }
+        OutputMode::BestHypothesis => {
+            let masks = mask
+                .view()
+                .into_dimensionality::<ndarray::Ix4>()
+                .map_err(|e| format!("unexpected model output shape: {e}"))?;
+            if outputs.len() < 2 {
+                return Err("model returned no mask scores".to_string());
+            }
+            let scores: Vec<f32> = outputs[1]
+                .try_extract_array::<f32>()
+                .map_err(|e| format!("failed to read model output: {e}"))?
+                .iter()
+                .copied()
+                .collect();
+            best_hypothesis_mask(masks, &scores)
         }
         OutputMode::ClothSegAnyForeground => {
             // Output shape is (1, num_classes, H, W): a per-pixel class
@@ -239,10 +265,43 @@ fn run_inference(
     }
 }
 
+/// Picks the best-scoring of the candidate masks `(1, N, H, W)`, whose
+/// values are probabilities, and converts it to 8-bit alpha.
+fn best_hypothesis_mask(
+    masks: ndarray::ArrayView4<f32>,
+    scores: &[f32],
+) -> Result<ImageBuffer<Luma<u8>, Vec<u8>>, String> {
+    let (_, count, h, w) = masks.dim();
+    let best = scores
+        .iter()
+        .take(count)
+        .enumerate()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .map(|(i, _)| i)
+        .ok_or_else(|| "model returned no mask scores".to_string())?;
+
+    let mask_bytes: Vec<u8> = masks
+        .slice(ndarray::s![0, best, .., ..])
+        .iter()
+        .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+
+    ImageBuffer::from_raw(w as u32, h as u32, mask_bytes)
+        .ok_or_else(|| "unexpected model output size".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::models;
+
+    #[test]
+    fn keeps_the_best_scoring_hypothesis() {
+        let masks = Array4::from_shape_vec((1, 3, 1, 2), vec![0.0, 0.0, 0.5, 1.5, 1.0, 1.0])
+            .expect("shape matches the data");
+        let mask = best_hypothesis_mask(masks.view(), &[0.1, 2.0, -1.0]).unwrap();
+        assert_eq!(mask.into_raw(), vec![128, 255]);
+    }
 
     /// Exercises the full decode -> preprocess -> inference -> postprocess
     /// pipeline against a real cached model file. Skipped unless
