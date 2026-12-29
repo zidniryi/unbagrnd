@@ -11,7 +11,7 @@ mod refine;
 mod settings;
 mod system_usage;
 
-use commands::{BatchCancelState, LastResultState};
+use commands::{BackgroundImageState, BatchCancelState, LastResultState};
 use system_usage::SystemUsageState;
 use unbagrnd_core::bg_remove::InferenceState;
 use unbagrnd_core::upscale::UpscaleState;
@@ -36,6 +36,7 @@ pub fn run() {
         .manage(SystemUsageState::new())
         .manage(LastResultState::new())
         .manage(BatchCancelState::new())
+        .manage(BackgroundImageState::default())
         .invoke_handler(tauri::generate_handler![
             commands::list_models,
             commands::get_settings,
@@ -50,6 +51,7 @@ pub fn run() {
             commands::remove_background_batch,
             commands::expand_batch_paths,
             commands::preview_image,
+            commands::set_background_image,
             commands::preview_background,
             commands::export_background,
             commands::copy_result_to_clipboard,

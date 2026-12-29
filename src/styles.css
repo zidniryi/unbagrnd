@@ -1049,6 +1049,7 @@ main {
   background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
 }
 
+.bg-picture-btn.selected,
 .swatch.selected {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

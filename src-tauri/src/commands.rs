@@ -3,11 +3,11 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_fs::FsExt;
@@ -32,6 +32,14 @@ const PREVIEW_MAX_DIM: u32 = 1024;
 /// photo doesn't grow memory use without bound — each entry is a full
 /// extra copy of the working image.
 const REFINE_UNDO_LIMIT: usize = 15;
+
+/// Longest edge a background picture is kept at; larger ones are scaled down
+/// so a camera photo doesn't stay in memory at full size.
+const BACKGROUND_MAX_DIM: u32 = 4096;
+
+/// The picture chosen as background in the editor, decoded once.
+#[derive(Default)]
+pub struct BackgroundImageState(Mutex<Option<Arc<RgbaImage>>>);
 
 /// Holds the state of the most recent single-image background removal, so
 /// the "edit background" and "refine" panels can recomposite it — color
@@ -360,6 +368,66 @@ fn render_edit(
     background::composite(image, fill, shadow)
 }
 
+/// Loads the picture the background editor puts behind the subject when its
+/// `background_image` option is set.
+#[tauri::command]
+pub async fn set_background_image(app: AppHandle, path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let file_path: tauri_plugin_fs::FilePath = path
+            .parse()
+            .unwrap_or_else(|e: std::convert::Infallible| match e {});
+        let bytes = app
+            .fs()
+            .read(file_path)
+            .map_err(|e| format!("could not read image: {e}"))?;
+        let mut picture = decode_upright(&bytes)?;
+        if picture.width().max(picture.height()) > BACKGROUND_MAX_DIM {
+            picture = picture.resize(BACKGROUND_MAX_DIM, BACKGROUND_MAX_DIM, FilterType::Triangle);
+        }
+        let state = app.state::<BackgroundImageState>();
+        let mut slot = state.0.lock().map_err(|_| "background state is unavailable".to_string())?;
+        *slot = Some(Arc::new(picture.to_rgba8()));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("background task failed: {e}"))?
+}
+
+/// Decodes an image and applies its EXIF orientation, so a phone photo isn't
+/// laid sideways behind the subject.
+fn decode_upright(bytes: &[u8]) -> Result<DynamicImage, String> {
+    let fail = |e: image::ImageError| format!("could not read image: {e}");
+    let mut decoder = ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("could not read image: {e}"))?
+        .into_decoder()
+        .map_err(fail)?;
+    let orientation = decoder.orientation().map_err(fail)?;
+    let mut picture = DynamicImage::from_decoder(decoder).map_err(fail)?;
+    picture.apply_orientation(orientation);
+    Ok(picture)
+}
+
+/// The fill for the background editor: the chosen picture when asked for,
+/// otherwise the color or gradient.
+fn editor_fill(
+    app: &AppHandle,
+    background_image: Option<bool>,
+    background_hex: Option<&str>,
+    gradient: Option<&GradientSpec>,
+    frame: Option<&FrameSpec>,
+) -> Result<Fill, String> {
+    let fill = resolve_edit(background_hex, gradient, frame)?;
+    if !background_image.unwrap_or(false) {
+        return Ok(fill);
+    }
+    let state = app.state::<BackgroundImageState>();
+    let slot = state.0.lock().map_err(|_| "background state is unavailable".to_string())?;
+    slot.clone()
+        .map(Fill::Image)
+        .ok_or_else(|| "no background image selected".to_string())
+}
+
 /// Validates the background editor's options up front, so a bad value fails
 /// the request once instead of halfway through.
 fn resolve_edit(
@@ -381,12 +449,13 @@ fn resolve_edit(
 #[tauri::command]
 pub async fn preview_background(
     app: AppHandle,
+    background_image: Option<bool>,
     background_hex: Option<String>,
     gradient: Option<GradientSpec>,
     shadow: Option<ShadowSpec>,
     frame: Option<FrameSpec>,
 ) -> Result<String, String> {
-    let fill = resolve_edit(background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
+    let fill = editor_fill(&app, background_image, background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
     let frame = frame.map(|f| f.for_preview(PREVIEW_MAX_DIM));
     let image = last_session(&app)?.current;
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
@@ -410,6 +479,7 @@ pub async fn preview_background(
 pub async fn export_background(
     app: AppHandle,
     output_dir: Option<String>,
+    background_image: Option<bool>,
     background_hex: Option<String>,
     gradient: Option<GradientSpec>,
     shadow: Option<ShadowSpec>,
@@ -417,7 +487,7 @@ pub async fn export_background(
     export_format: Option<String>,
 ) -> Result<String, String> {
     let format = resolve_export_format(&app, export_format.as_deref())?;
-    let fill = resolve_edit(background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
+    let fill = editor_fill(&app, background_image, background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
     let (input_path, image) = last_current(&app)?;
     let output_path = output_path_for(&app, &input_path, output_dir.as_deref(), "-bg", &format)?;
 
@@ -446,12 +516,13 @@ pub async fn copy_result_to_clipboard(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn copy_background_to_clipboard(
     app: AppHandle,
+    background_image: Option<bool>,
     background_hex: Option<String>,
     gradient: Option<GradientSpec>,
     shadow: Option<ShadowSpec>,
     frame: Option<FrameSpec>,
 ) -> Result<(), String> {
-    let fill = resolve_edit(background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
+    let fill = editor_fill(&app, background_image, background_hex.as_deref(), gradient.as_ref(), frame.as_ref())?;
     let (_, image) = last_current(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         clipboard::write_image(&render_edit(&image, &fill, shadow.as_ref(), frame.as_ref()))

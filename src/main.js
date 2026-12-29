@@ -144,6 +144,7 @@ const bgEditorDownloadBtn = $("bg-editor-download-btn");
 const bgEditorCopyBtn = $("bg-editor-copy-btn");
 const bgSwatchesId = $("bg-swatches-id");
 const bgSwatchesGradient = $("bg-swatches-gradient");
+const bgPictureBtn = $("bg-picture-btn");
 const bgGradientControls = $("bg-gradient-controls");
 const bgGradientFromInput = $("bg-gradient-from");
 const bgGradientToInput = $("bg-gradient-to");
@@ -209,6 +210,7 @@ let busy = false;
 
 // Background editor state (single-image mode only).
 let bgBackgroundHex = null; // null = transparent (or a gradient is set)
+let bgUsePicture = false; // takes precedence over the color and gradient
 let bgGradient = null; // { from, to, angleDeg } | null; takes precedence over bgBackgroundHex
 let bgSizeKey = "original"; // key into SIZE_PRESETS
 let bgCropToSubject = false;
@@ -1209,12 +1211,13 @@ function cssGradient(g) {
 }
 
 function markSwatchSelected(btn) {
-  for (const el of bgEditorOverlay.querySelectorAll(".swatch")) el.classList.remove("selected");
+  for (const el of bgEditorOverlay.querySelectorAll(".swatch, .bg-picture-btn")) el.classList.remove("selected");
   btn.classList.add("selected");
 }
 
 function selectBackgroundSwatch(hex, btn) {
   bgBackgroundHex = hex; // null for transparent
+  bgUsePicture = false;
   bgGradient = null;
   bgGradientControls.hidden = true;
   markSwatchSelected(btn);
@@ -1223,6 +1226,7 @@ function selectBackgroundSwatch(hex, btn) {
 
 function selectBackgroundGradient(gradient, btn) {
   bgBackgroundHex = null;
+  bgUsePicture = false;
   bgGradient = { from: gradient.from, to: gradient.to, angleDeg: gradient.angleDeg };
   bgGradientFromInput.value = gradient.from;
   bgGradientToInput.value = gradient.to;
@@ -1232,6 +1236,25 @@ function selectBackgroundGradient(gradient, btn) {
   markSwatchSelected(btn);
   scheduleBgPreviewUpdate();
 }
+
+async function chooseBackgroundPicture() {
+  const picked = await open({ multiple: false, directory: false, filters: imageFilters() });
+  if (!picked) return;
+  try {
+    await invoke("set_background_image", { path: picked });
+  } catch (err) {
+    fail(err);
+    return;
+  }
+  bgUsePicture = true;
+  bgBackgroundHex = null;
+  bgGradient = null;
+  bgGradientControls.hidden = true;
+  markSwatchSelected(bgPictureBtn);
+  scheduleBgPreviewUpdate();
+}
+
+bgPictureBtn.addEventListener("click", chooseBackgroundPicture);
 
 function buildGradientRow(container, onSelect) {
   container.innerHTML = "";
@@ -1309,7 +1332,7 @@ bgSizeSelect.addEventListener("change", () => {
   bgPaddingPct = preset.padding;
   renderBgSizeControls();
   // An ID photo needs a backdrop; default to red if none is picked yet.
-  if (preset.idPhoto && bgBackgroundHex === null && bgGradient === null) {
+  if (preset.idPhoto && !bgUsePicture && bgBackgroundHex === null && bgGradient === null) {
     const red = bgSwatchesId.querySelector('[data-i18n-title="bg.idRed"]');
     if (red) {
       selectBackgroundSwatch(ID_PHOTO_RED, red);
@@ -1333,6 +1356,7 @@ bgPaddingInput.addEventListener("input", () => {
 /** The background editor's current options, as the preview/export/copy commands take them. */
 function currentBgEditArgs() {
   return {
+    backgroundImage: bgUsePicture,
     backgroundHex: bgBackgroundHex,
     gradient: bgGradient,
     shadow: currentShadowSpecOrNull(),
@@ -1489,6 +1513,8 @@ async function updateBgPreview() {
 
 singleEditBgBtn.addEventListener("click", async () => {
   bgBackgroundHex = null;
+  bgUsePicture = false;
+  bgPictureBtn.classList.remove("selected");
   bgGradient = null;
   bgGradientControls.hidden = true;
   bgSizeKey = "original";

@@ -3,6 +3,9 @@
 //! already background-removed RGBA image; no AI or network involved,
 //! consistent with the rest of the app.
 
+use std::sync::Arc;
+
+use image::imageops::{self, FilterType};
 use image::{ImageBuffer, Luma, Rgba, RgbaImage};
 use serde::Deserialize;
 
@@ -39,6 +42,9 @@ pub enum Fill {
     Transparent,
     Solid(Rgba<u8>),
     Linear { from: Rgba<u8>, to: Rgba<u8>, angle_deg: f32 },
+    /// A picture of the user's own, scaled to cover the canvas and
+    /// center-cropped.
+    Image(Arc<RgbaImage>),
 }
 
 impl Fill {
@@ -68,6 +74,7 @@ impl Fill {
     /// A `w` x `h` canvas painted with this fill.
     fn render(&self, w: u32, h: u32) -> RgbaImage {
         match *self {
+            Fill::Image(ref picture) => cover(picture, w, h),
             Fill::Transparent => ImageBuffer::from_pixel(w, h, Rgba([0, 0, 0, 0])),
             Fill::Solid(color) => ImageBuffer::from_pixel(w, h, color),
             Fill::Linear { from, to, angle_deg } => {
@@ -87,6 +94,20 @@ impl Fill {
             }
         }
     }
+}
+
+/// Scales `picture` to cover a `w` x `h` canvas, cropping what overflows
+/// equally from both sides (CSS `object-fit: cover`).
+fn cover(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    let (pw, ph) = picture.dimensions();
+    // The largest region of the picture with the canvas's aspect ratio.
+    let (cw, ch) = if pw as u64 * h as u64 > ph as u64 * w as u64 {
+        (((ph as u64 * w as u64 / h as u64) as u32).max(1), ph)
+    } else {
+        (pw, ((pw as u64 * h as u64 / w as u64) as u32).max(1))
+    };
+    let region = imageops::crop_imm(picture, (pw - cw) / 2, (ph - ch) / 2, cw, ch);
+    imageops::resize(&*region, w, h, FilterType::Triangle)
 }
 
 /// Parses a `#rrggbb` (or bare `rrggbb`) hex string into an opaque color.
@@ -215,6 +236,21 @@ mod tests {
         let fill = Fill::resolve(Some("#ffffff"), None).unwrap();
         let out = composite(&image, &fill, None);
         assert_eq!(out.get_pixel(0, 0), &Rgba([255, 255, 255, 255]));
+        assert_eq!(out.get_pixel(4, 4), &Rgba([220, 40, 40, 255]));
+    }
+
+    #[test]
+    fn picture_background_covers_the_canvas_and_is_center_cropped() {
+        // Red, green and blue thirds: a square canvas shows only the middle.
+        let picture = ImageBuffer::from_fn(30, 10, |x, _| match x / 10 {
+            0 => Rgba([255, 0, 0, 255]),
+            1 => Rgba([0, 255, 0, 255]),
+            _ => Rgba([0, 0, 255, 255]),
+        });
+        let out = composite(&cutout(), &Fill::Image(Arc::new(picture)), None);
+        assert_eq!(out.dimensions(), (10, 10));
+        assert_eq!(out.get_pixel(0, 0), &Rgba([0, 255, 0, 255]));
+        assert_eq!(out.get_pixel(9, 9), &Rgba([0, 255, 0, 255]));
         assert_eq!(out.get_pixel(4, 4), &Rgba([220, 40, 40, 255]));
     }
 
