@@ -33,6 +33,9 @@ no internet after a one-time setup step.
 - **Pick your AI model.** Choose from several background-removal models in
   Settings, trading off speed vs. accuracy. Each downloads once on first use
   (starting at ~43 MB for the default) and is cached locally after that.
+  BEN2 (~223 MB) and BEN3 (~432 MB) give detailed edges and hair but need
+  about 2.3–3.4 GB of memory (measured on macOS; not tested on Android).
+  BEN3's encoder is based on Meta's DINOv3, so the DINOv3 License may apply.
 - **Offline processing.** Images are never uploaded. Besides the one-time model
   downloads, desktop builds ask GitHub whether a newer release is available.
 - **Ads on Android only.** The Android app shows AdMob ads and offers updates
@@ -58,8 +61,9 @@ no internet after a one-time setup step.
   cutout — or the finished, edited image — back to it, transparency intact.
   Desktop only; on Android a long-press paste works too.
 - **Edit the background.** Fill it with a solid color or a linear gradient
-  (preset or your own colors and angle), and add an on-device drop shadow,
-  no AI or network involved.
+  (preset or your own colors and angle) or a picture of your own, and add an
+  on-device drop shadow, no AI or network involved. A picture fills the
+  whole canvas and is center-cropped (single-image mode only).
 - **Crop and size presets.** Crop to the subject with adjustable padding,
   or fit it into a fixed output size: marketplace squares (1000×1000,
   2000×2000), ID photos / pas foto (2×3, 3×4, 4×6 cm at 300 dpi, with red and
